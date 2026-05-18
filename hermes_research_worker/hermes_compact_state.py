@@ -19,6 +19,8 @@ from hermes_utf8_guard import guard_text
 
 # Section heading that Hermes owns in the compact state file.
 _HERMES_SECTION_HEADING = "## Last Hermes Scaffold Dry-Run"
+_KNOWLEDGE_SECTION_HEADING = "## Knowledge Summary"
+_MEMORY_SECTION_HEADING = "## Memory Health Summary"
 
 
 def read_compact_state() -> str:
@@ -79,25 +81,92 @@ def update_compact_state(new_section: str) -> bool:
     try:
         existing = read_compact_state()
 
-        if _HERMES_SECTION_HEADING in existing:
-            # Replace the existing Hermes section (everything from heading to
-            # the next ## heading or end of file).
-            parts = existing.split(_HERMES_SECTION_HEADING, 1)
-            before = parts[0]
-            after_raw = parts[1] if len(parts) > 1 else ""
-            # Find start of next section
-            next_section_idx = after_raw.find("\n## ", 1)
-            if next_section_idx == -1:
-                after = ""
-            else:
-                after = after_raw[next_section_idx:]
-            updated = before.rstrip("\n") + "\n\n" + new_section.strip("\n") + "\n" + after
-        else:
-            updated = existing.rstrip("\n") + "\n\n" + new_section.strip("\n") + "\n"
-
+        updated = _replace_or_append_section(existing, _HERMES_SECTION_HEADING, new_section)
         path.write_text(updated, encoding="utf-8")
         print(f"[hermes_compact_state] Compact state updated: {path}")
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update compact state: {exc}")
+        return False
+
+
+def _replace_or_append_section(existing: str, heading: str, new_section: str) -> str:
+    """Replace a named second-level section or append it if absent."""
+    section = new_section.strip("\n")
+    if heading not in section:
+        section = heading + "\n\n" + section
+
+    if heading not in existing:
+        return existing.rstrip("\n") + "\n\n" + section + "\n"
+
+    before, after_raw = existing.split(heading, 1)
+    next_section_idx = after_raw.find("\n## ", 1)
+    after = "" if next_section_idx == -1 else after_raw[next_section_idx:]
+    return before.rstrip("\n") + "\n\n" + section + "\n" + after
+
+
+def build_knowledge_summary_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Knowledge Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    counts = summary.get("counts", {})
+    lines = [
+        _KNOWLEDGE_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **Files checked**: {summary.get('files_checked', 0)}",
+        f"- **OK**: {counts.get('OK', 0)}",
+        f"- **Caution**: {counts.get('CAUTION', 0)}",
+        f"- **Missing**: {counts.get('MISSING', 0)}",
+        "- **Facts require evidence**: Yes",
+        "- **Hypotheses remain hypotheses**: Yes",
+    ]
+    for item in summary.get("files", []):
+        lines.append(f"- {item.get('name')}: {item.get('status')}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def build_memory_health_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Memory Health Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _MEMORY_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **Files checked**: {summary.get('files_checked', 0)}",
+        f"- **OK**: {summary.get('ok', 0)}",
+        f"- **Caution**: {summary.get('caution', 0)}",
+        f"- **Missing**: {summary.get('missing', 0)}",
+        f"- **Broad vault scan**: {'Yes' if summary.get('broad_scan') else 'No'}",
+        f"- **Report**: {summary.get('report_path', 'not written')}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def update_phase6_summaries(
+    knowledge_summary: dict | None = None,
+    memory_summary: dict | None = None,
+) -> bool:
+    """Update compact state with Phase 6 summaries only when data is supplied."""
+    try:
+        existing = read_compact_state()
+        updated = existing
+        if knowledge_summary is not None:
+            updated = _replace_or_append_section(
+                updated,
+                _KNOWLEDGE_SECTION_HEADING,
+                build_knowledge_summary_section(knowledge_summary),
+            )
+        if memory_summary is not None:
+            updated = _replace_or_append_section(
+                updated,
+                _MEMORY_SECTION_HEADING,
+                build_memory_health_section(memory_summary),
+            )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Phase 6 summaries updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update Phase 6 summaries: {exc}")
         return False

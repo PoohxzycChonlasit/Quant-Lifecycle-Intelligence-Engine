@@ -22,7 +22,10 @@ from hermes_compact_state import (
     read_compact_state,
     build_dry_run_update,
     update_compact_state,
+    update_phase6_summaries,
 )
+from hermes_knowledge import update_knowledge_index
+from hermes_memory import write_memory_health_report
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +155,48 @@ def cmd_dry_run(update_compact: bool = False) -> None:
     print("Dry-run complete.")
 
 
+def cmd_check_knowledge(update_compact: bool = True) -> dict:
+    """Validate fixed knowledge files and optionally update compact state."""
+    _section("CHECK-KNOWLEDGE")
+    summary = update_knowledge_index()
+    counts = summary["counts"]
+    print(f"  Files checked : {summary['files_checked']}")
+    print(f"  OK            : {counts['OK']}")
+    print(f"  Caution       : {counts['CAUTION']}")
+    print(f"  Missing       : {counts['MISSING']}")
+    print()
+    for item in summary["files"]:
+        print(f"  {item['status']}  {item['name']}: {item['path']}")
+        if item["missing_sections"]:
+            print(f"      missing sections: {', '.join(item['missing_sections'])}")
+        if item["warnings"]:
+            print(f"      warnings: {', '.join(item['warnings'])}")
+    print()
+    print("  Knowledge safety confirmation:")
+    print("    facts require evidence : Yes")
+    print("    hypotheses are truth   : No")
+    print("    broad vault scan       : No")
+    print("    model called           : No")
+    if update_compact:
+        update_phase6_summaries(knowledge_summary=summary)
+    return summary
+
+
+def cmd_memory_health(update_compact: bool = True) -> dict:
+    """Write bounded memory health report and optionally update compact state."""
+    _section("MEMORY-HEALTH")
+    summary = write_memory_health_report()
+    print(f"  Files checked : {summary['files_checked']}")
+    print(f"  OK            : {summary['ok']}")
+    print(f"  Caution       : {summary['caution']}")
+    print(f"  Missing       : {summary['missing']}")
+    print(f"  Broad scan    : {'Yes' if summary['broad_scan'] else 'No'}")
+    print(f"  Report        : {summary['report_path']}")
+    if update_compact:
+        update_phase6_summaries(memory_summary=summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -180,10 +225,20 @@ def main() -> None:
             "Only writes that single file. Must be explicitly passed."
         ),
     )
+    parser.add_argument(
+        "--check-knowledge",
+        action="store_true",
+        help="Validate fixed Obsidian knowledge files. No model calls.",
+    )
+    parser.add_argument(
+        "--memory-health",
+        action="store_true",
+        help="Write bounded Obsidian memory health report. No broad vault scan.",
+    )
 
     args = parser.parse_args()
 
-    if not any([args.dry_run, args.check_paths]):
+    if not any([args.dry_run, args.check_paths, args.check_knowledge, args.memory_health]):
         parser.print_help()
         sys.exit(0)
 
@@ -192,6 +247,12 @@ def main() -> None:
 
     if args.dry_run:
         cmd_dry_run(update_compact=args.update_compact_state)
+
+    if args.check_knowledge:
+        cmd_check_knowledge(update_compact=True)
+
+    if args.memory_health:
+        cmd_memory_health(update_compact=True)
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 21:40:33
+- **Timestamp**: 2026-05-18 21:49:08
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -72,3 +72,28 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - startup:QUANT_OS_COMPACT_STATE.md: OK
 - compact_state: OK
 - ollama:qwen3:latest: AVAILABLE (qwen3:latest found in `ollama list`)
+
+## Knowledge Summary
+
+- **Timestamp**: 2026-05-18 21:49:08
+- **Files checked**: 5
+- **OK**: 5
+- **Caution**: 0
+- **Missing**: 0
+- **Facts require evidence**: Yes
+- **Hypotheses remain hypotheses**: Yes
+- FACTS: OK
+- HYPOTHESES: OK
+- NON_EDGE: OK
+- MODELS: OK
+- PLAYBOOK: OK
+
+## Memory Health Summary
+
+- **Timestamp**: 2026-05-18 21:49:22
+- **Files checked**: 12
+- **OK**: 12
+- **Caution**: 0
+- **Missing**: 0
+- **Broad vault scan**: No
+- **Report**: C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\00_DASHBOARD\MEMORY_HEALTH.md
