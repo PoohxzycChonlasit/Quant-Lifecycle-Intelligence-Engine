@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 22:16:29
+- **Timestamp**: 2026-05-18 22:26:01
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -133,4 +133,16 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **active_blocker_count**: 4
 - **next_best_action**: Collect replay evidence for the 13 weak signals before any promotion.
 - **Derived state only**: Yes
+- **Model called**: No
+
+## Task Queue Summary
+
+- **Timestamp**: 2026-05-18 22:26:00
+- **total_tasks**: 19
+- **ready_tasks**: 14
+- **blocked_tasks**: 3
+- **highest_utility_task**: TQ-REPLAY-000-WEAK-SIGNALS: Collect replay evidence for 13 weak signals
+- **next_operator_action**: Collect replay evidence for the 13 weak signals before any promotion.
+- **Queue authority**: advisory only
+- **Runtime behavior changed**: No
 - **Model called**: No

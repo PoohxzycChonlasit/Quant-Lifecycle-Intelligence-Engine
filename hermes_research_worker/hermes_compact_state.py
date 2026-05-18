@@ -24,6 +24,7 @@ _MEMORY_SECTION_HEADING = "## Memory Health Summary"
 _SEMANTIC_SECTION_HEADING = "## Semantic Linking Summary"
 _EVIDENCE_SECTION_HEADING = "## Evidence Promotion Summary"
 _RESEARCH_STATE_SECTION_HEADING = "## Research State Summary"
+_TASK_QUEUE_SECTION_HEADING = "## Task Queue Summary"
 
 
 def read_compact_state() -> str:
@@ -210,6 +211,33 @@ def build_research_state_section(summary: dict, timestamp: str | None = None) ->
     return "\n".join(lines)
 
 
+def build_task_queue_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Task Queue Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    highest = summary.get("highest_utility_task")
+    if hasattr(highest, "task_id"):
+        highest_label = f"{highest.task_id}: {highest.title}"
+    elif isinstance(highest, dict):
+        highest_label = f"{highest.get('task_id', 'NONE')}: {highest.get('title', 'No title')}"
+    else:
+        highest_label = "NONE"
+    lines = [
+        _TASK_QUEUE_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **total_tasks**: {summary.get('total_tasks', 0)}",
+        f"- **ready_tasks**: {len(summary.get('ready_tasks', []))}",
+        f"- **blocked_tasks**: {len(summary.get('blocked_tasks', []))}",
+        f"- **highest_utility_task**: {highest_label}",
+        f"- **next_operator_action**: {summary.get('next_operator_action', 'No advisory task is available.')}",
+        "- **Queue authority**: advisory only",
+        "- **Runtime behavior changed**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -286,4 +314,21 @@ def update_research_state_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update research state summary: {exc}")
+        return False
+
+
+def update_task_queue_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 10 task queue summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _TASK_QUEUE_SECTION_HEADING,
+            build_task_queue_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Task queue summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update task queue summary: {exc}")
         return False

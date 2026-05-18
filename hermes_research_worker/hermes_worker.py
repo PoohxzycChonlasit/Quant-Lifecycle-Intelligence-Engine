@@ -26,12 +26,14 @@ from hermes_compact_state import (
     update_semantic_linking_summary,
     update_evidence_promotion_summary,
     update_research_state_summary,
+    update_task_queue_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
 from hermes_linker import build_semantic_links, semantic_health_summary, write_semantic_health_report
 from hermes_memory import write_memory_health_report
 from hermes_research_state import run_research_state
+from hermes_task_queue import run_task_queue
 
 
 # ---------------------------------------------------------------------------
@@ -295,6 +297,44 @@ def cmd_next_research(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_task_queue(update_compact: bool = True) -> dict:
+    """Build advisory research task queue dashboards and compact summary."""
+    _section("TASK-QUEUE")
+    summary = run_task_queue(write_outputs=True)
+    highest = summary["highest_utility_task"]
+    print(f"  total_tasks          : {summary['total_tasks']}")
+    print(f"  ready_tasks          : {len(summary['ready_tasks'])}")
+    print(f"  blocked_tasks        : {len(summary['blocked_tasks'])}")
+    print(f"  highest_utility_task : {highest.task_id if highest else 'NONE'}")
+    print(f"  next_operator_action : {summary['next_operator_action']}")
+    print("  queue_authority      : advisory only")
+    print("  runtime instructions : No")
+    print("  model_called         : No")
+    if update_compact:
+        update_task_queue_summary(summary)
+    return summary
+
+
+def cmd_next_task(update_compact: bool = True) -> dict:
+    """Print the highest-utility advisory task."""
+    _section("NEXT-TASK")
+    summary = run_task_queue(write_outputs=True)
+    highest = summary["highest_utility_task"]
+    if highest:
+        print(f"  task_id       : {highest.task_id}")
+        print(f"  title         : {highest.title}")
+        print(f"  category      : {highest.category}")
+        print(f"  utility_score : {highest.utility_score}")
+        print(f"  status        : {highest.status}")
+        print(f"  next_action   : {highest.next_action}")
+    else:
+        print("  No advisory task is available.")
+    print("  queue_authority: advisory only")
+    if update_compact:
+        update_task_queue_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -363,6 +403,16 @@ def main() -> None:
         action="store_true",
         help="Write and print next best research actions.",
     )
+    parser.add_argument(
+        "--task-queue",
+        action="store_true",
+        help="Write advisory research task queue dashboards. No execution authority.",
+    )
+    parser.add_argument(
+        "--next-task",
+        action="store_true",
+        help="Write queue dashboards and print the highest-utility advisory task.",
+    )
 
     args = parser.parse_args()
 
@@ -377,6 +427,8 @@ def main() -> None:
         args.promotion,
         args.research_state,
         args.next_research,
+        args.task_queue,
+        args.next_task,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -410,6 +462,12 @@ def main() -> None:
 
     if args.next_research:
         cmd_next_research(update_compact=True)
+
+    if args.task_queue:
+        cmd_task_queue(update_compact=True)
+
+    if args.next_task:
+        cmd_next_task(update_compact=True)
 
 
 if __name__ == "__main__":
