@@ -29,6 +29,7 @@ from hermes_compact_state import (
     update_task_queue_summary,
     update_replay_evidence_mapping_summary,
     update_replay_collection_plan_summary,
+    update_replay_approval_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -38,6 +39,7 @@ from hermes_research_state import run_research_state
 from hermes_task_queue import run_task_queue
 from hermes_replay_evidence import run_replay_evidence_mapping
 from hermes_replay_planner import run_replay_planner
+from hermes_replay_review import run_replay_review
 
 
 # ---------------------------------------------------------------------------
@@ -412,6 +414,38 @@ def cmd_next_replay_action(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_review_replay_plans(update_compact: bool = True) -> dict:
+    """Review replay plans for operator approval gating without approval/execution."""
+    _section("REVIEW-REPLAY-PLANS")
+    summary = run_replay_review(write_outputs=True)
+    print(f"  plans_reviewed       : {summary['plans_reviewed']}")
+    print(f"  safe_to_review       : {summary['safe_to_review']}")
+    print(f"  needs_more_context   : {summary['needs_more_context']}")
+    print(f"  blocked              : {summary['blocked']}")
+    print(f"  approved_by_operator : {summary['approved_by_operator']}")
+    print(f"  next_operator_review : {summary['next_operator_review']}")
+    print("  commands_approved_auto: No")
+    print("  replay_jobs_executed : No")
+    if update_compact:
+        update_replay_approval_summary(summary)
+    return summary
+
+
+def cmd_replay_approval_dashboard(update_compact: bool = True) -> dict:
+    """Write replay approval dashboard outputs."""
+    _section("REPLAY-APPROVAL-DASHBOARD")
+    summary = run_replay_review(write_outputs=True)
+    print(f"  dashboard            : written")
+    print(f"  plans_reviewed       : {summary['plans_reviewed']}")
+    print(f"  safe_to_review       : {summary['safe_to_review']}")
+    print(f"  blocked              : {summary['blocked']}")
+    print(f"  approved_by_operator : {summary['approved_by_operator']}")
+    print("  automatic_approval   : No")
+    if update_compact:
+        update_replay_approval_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -510,6 +544,16 @@ def main() -> None:
         action="store_true",
         help="Write replay plans and print the next operator action.",
     )
+    parser.add_argument(
+        "--review-replay-plans",
+        action="store_true",
+        help="Classify replay plans for operator approval. Does not approve or execute.",
+    )
+    parser.add_argument(
+        "--replay-approval-dashboard",
+        action="store_true",
+        help="Write replay approval dashboard outputs. Does not approve automatically.",
+    )
 
     args = parser.parse_args()
 
@@ -530,6 +574,8 @@ def main() -> None:
         args.replay_queue,
         args.replay_plan,
         args.next_replay_action,
+        args.review_replay_plans,
+        args.replay_approval_dashboard,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -581,6 +627,12 @@ def main() -> None:
 
     if args.next_replay_action:
         cmd_next_replay_action(update_compact=True)
+
+    if args.review_replay_plans:
+        cmd_review_replay_plans(update_compact=True)
+
+    if args.replay_approval_dashboard:
+        cmd_replay_approval_dashboard(update_compact=True)
 
 
 if __name__ == "__main__":

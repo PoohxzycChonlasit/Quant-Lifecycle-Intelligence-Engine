@@ -27,6 +27,7 @@ _RESEARCH_STATE_SECTION_HEADING = "## Research State Summary"
 _TASK_QUEUE_SECTION_HEADING = "## Task Queue Summary"
 _REPLAY_EVIDENCE_SECTION_HEADING = "## Replay Evidence Mapping Summary"
 _REPLAY_PLAN_SECTION_HEADING = "## Replay Collection Plan Summary"
+_REPLAY_APPROVAL_SECTION_HEADING = "## Replay Approval Summary"
 
 
 def read_compact_state() -> str:
@@ -287,6 +288,28 @@ def build_replay_collection_plan_section(summary: dict, timestamp: str | None = 
     return "\n".join(lines)
 
 
+def build_replay_approval_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Replay Approval Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _REPLAY_APPROVAL_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **plans_reviewed**: {summary.get('plans_reviewed', 0)}",
+        f"- **safe_to_review**: {summary.get('safe_to_review', 0)}",
+        f"- **needs_more_context**: {summary.get('needs_more_context', 0)}",
+        f"- **blocked**: {summary.get('blocked', 0)}",
+        f"- **approved_by_operator**: {summary.get('approved_by_operator', 0)}",
+        f"- **next_operator_review**: {summary.get('next_operator_review', 'No replay plans found for review.')}",
+        "- **Commands approved automatically**: No",
+        "- **Commands executed**: No",
+        "- **Replay jobs executed**: No",
+        "- **Source project modified**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -414,4 +437,21 @@ def update_replay_collection_plan_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update replay collection plan summary: {exc}")
+        return False
+
+
+def update_replay_approval_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 13 replay approval summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _REPLAY_APPROVAL_SECTION_HEADING,
+            build_replay_approval_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Replay approval summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update replay approval summary: {exc}")
         return False

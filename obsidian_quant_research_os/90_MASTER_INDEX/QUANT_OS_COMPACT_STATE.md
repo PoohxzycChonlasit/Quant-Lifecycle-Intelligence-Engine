@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 22:53:27
+- **Timestamp**: 2026-05-18 23:00:01
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -170,3 +170,17 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Replay jobs executed**: No
 - **Source project modified**: No
 - **Model called**: No
+
+## Replay Approval Summary
+
+- **Timestamp**: 2026-05-18 23:00:00
+- **plans_reviewed**: 13
+- **safe_to_review**: 13
+- **needs_more_context**: 0
+- **blocked**: 0
+- **approved_by_operator**: 0
+- **next_operator_review**: Review RP-001-WS-009 for WS-009; approval status is NOT_APPROVED.
+- **Commands approved automatically**: No
+- **Commands executed**: No
+- **Replay jobs executed**: No
+- **Source project modified**: No
