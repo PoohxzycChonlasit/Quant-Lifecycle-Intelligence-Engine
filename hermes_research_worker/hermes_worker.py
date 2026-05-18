@@ -24,7 +24,9 @@ from hermes_compact_state import (
     update_compact_state,
     update_phase6_summaries,
     update_semantic_linking_summary,
+    update_evidence_promotion_summary,
 )
+from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
 from hermes_linker import build_semantic_links, semantic_health_summary, write_semantic_health_report
 from hermes_memory import write_memory_health_report
@@ -239,6 +241,30 @@ def cmd_build_links(update_compact: bool = True) -> dict:
     return health
 
 
+def cmd_evidence(update_compact: bool = True) -> dict:
+    """Run deterministic evidence maturity scoring and write reports."""
+    _section("EVIDENCE")
+    summary = run_evidence_analysis(write_outputs=True)
+    print(f"  total_claims                : {summary['total_claims']}")
+    print(f"  weak_signals                : {summary['weak_signals']}")
+    print(f"  replay_validated            : {summary['replay_validated']}")
+    print(f"  oos_needed                  : {summary['oos_needed']}")
+    print(f"  fact_candidates             : {summary['fact_candidates']}")
+    print(f"  facts                       : {summary['facts']}")
+    print(f"  highest_priority_validation : {summary['highest_priority_validation']}")
+    print("  FACTS.md auto-modified      : No")
+    print("  model called                : No")
+    if update_compact:
+        update_evidence_promotion_summary(summary)
+    return summary
+
+
+def cmd_promotion(update_compact: bool = True) -> dict:
+    """Alias for evidence promotion dashboard generation."""
+    _section("PROMOTION")
+    return cmd_evidence(update_compact=update_compact)
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -287,6 +313,16 @@ def main() -> None:
         action="store_true",
         help="Build semantic entity registry and health report. No regular note mutation.",
     )
+    parser.add_argument(
+        "--evidence",
+        action="store_true",
+        help="Score evidence maturity and write promotion dashboards. No model calls.",
+    )
+    parser.add_argument(
+        "--promotion",
+        action="store_true",
+        help="Alias for --evidence. Writes promotion outputs only.",
+    )
 
     args = parser.parse_args()
 
@@ -297,6 +333,8 @@ def main() -> None:
         args.memory_health,
         args.semantic_health,
         args.build_links,
+        args.evidence,
+        args.promotion,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -318,6 +356,12 @@ def main() -> None:
 
     if args.build_links:
         cmd_build_links(update_compact=True)
+
+    if args.evidence:
+        cmd_evidence(update_compact=True)
+
+    if args.promotion:
+        cmd_promotion(update_compact=True)
 
 
 if __name__ == "__main__":

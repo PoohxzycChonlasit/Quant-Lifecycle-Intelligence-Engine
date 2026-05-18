@@ -22,6 +22,7 @@ _HERMES_SECTION_HEADING = "## Last Hermes Scaffold Dry-Run"
 _KNOWLEDGE_SECTION_HEADING = "## Knowledge Summary"
 _MEMORY_SECTION_HEADING = "## Memory Health Summary"
 _SEMANTIC_SECTION_HEADING = "## Semantic Linking Summary"
+_EVIDENCE_SECTION_HEADING = "## Evidence Promotion Summary"
 
 
 def read_compact_state() -> str:
@@ -165,6 +166,27 @@ def build_semantic_linking_section(summary: dict, timestamp: str | None = None) 
     return "\n".join(lines)
 
 
+def build_evidence_promotion_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Evidence Promotion Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _EVIDENCE_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **total_claims**: {summary.get('total_claims', 0)}",
+        f"- **weak_signals**: {summary.get('weak_signals', 0)}",
+        f"- **replay_validated**: {summary.get('replay_validated', 0)}",
+        f"- **oos_needed**: {summary.get('oos_needed', 0)}",
+        f"- **fact_candidates**: {summary.get('fact_candidates', 0)}",
+        f"- **facts**: {summary.get('facts', 0)}",
+        f"- **highest_priority_validation**: {summary.get('highest_priority_validation', 'NEEDS_EVIDENCE')}",
+        "- **FACTS.md automatically modified**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -207,4 +229,21 @@ def update_semantic_linking_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update semantic linking summary: {exc}")
+        return False
+
+
+def update_evidence_promotion_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 8 evidence promotion summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _EVIDENCE_SECTION_HEADING,
+            build_evidence_promotion_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Evidence promotion summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update evidence promotion summary: {exc}")
         return False
