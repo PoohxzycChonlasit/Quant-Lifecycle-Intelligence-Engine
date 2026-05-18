@@ -7,12 +7,16 @@ Codex acts as the local engineering orchestrator. Codex may inspect files, creat
 ## Required Reads
 
 1. `shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`
-2. `PROJECT_DISCOVERY_REPORT.md`
-3. One task-specific file only if needed
+2. `shared_ai_bootstrap\SKILL.md`
+3. `obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`
+4. `obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`
+5. One task-relevant skill only if needed
 
 ## Codex Boundaries
 
 Codex must not modify trading runtime, strategy, replay, wallet, risk, execution, generated runtime data, logs, or secrets unless the operator explicitly changes the task scope.
+
+Codex uses exactly one primary task skill. If the task type is unclear, Codex uses `TASK_QUEUE_SKILL.md` first.
 
 ## Git Discipline
 

@@ -28,6 +28,7 @@ Medium. The folder structure is intentionally created from the Phase 2 operator 
 - [[PLAYBOOK]]
 - [[MODELS]]
 - [[SKILLS_INDEX]]
+- [[RESEARCH_SKILLS_INDEX]]
 
 ## Vault Map
 
@@ -51,3 +52,15 @@ Medium. The folder structure is intentionally created from the Phase 2 operator 
 ## Next Action
 
 Populate this index only by linking validated notes as they are created. Do not bulk-create duplicate notes.
+
+## Universal Skill Startup
+
+Startup order for agents:
+
+1. `START_HERE_FOR_ALL_AGENTS.md`
+2. `SKILL.md`
+3. `QUANT_OS_COMPACT_STATE.md`
+4. `MASTER_QUANT_OS_INDEX.md`
+5. One task-relevant skill only
+
+Use [[RESEARCH_SKILLS_INDEX]] to select exactly one primary skill. If task type is unclear, use [[TASK_QUEUE_SKILL]] first.

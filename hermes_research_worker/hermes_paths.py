@@ -63,7 +63,7 @@ def expected_startup_files() -> list:
     """Return the ordered list of required startup docs for Hermes."""
     return [
         BOOTSTRAP / "START_HERE_FOR_ALL_AGENTS.md",
-        ROOT / "PROJECT_DISCOVERY_REPORT.md",
-        ROOT / "QUANT_RESEARCH_OS" / "MASTER_QUANT_OS_INDEX.md",
+        BOOTSTRAP / "SKILL.md",
         COMPACT_STATE_FILE,
+        OBSIDIAN_VAULT / "90_MASTER_INDEX" / "MASTER_QUANT_OS_INDEX.md",
     ]

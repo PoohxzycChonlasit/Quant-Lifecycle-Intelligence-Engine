@@ -17,7 +17,7 @@ from pathlib import Path
 
 # Local imports (stdlib + hermes modules only)
 import hermes_config as cfg
-from hermes_paths import canonical_paths, optional_paths, expected_startup_files
+from hermes_paths import BOOTSTRAP, HERMES, OBSIDIAN_VAULT, canonical_paths, optional_paths, expected_startup_files
 from hermes_compact_state import (
     read_compact_state,
     build_dry_run_update,
@@ -516,6 +516,122 @@ def cmd_replay_result_status(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_skills_status() -> dict:
+    """Write a bounded status report for the universal AI skill startup layer."""
+    _section("SKILLS-STATUS")
+    skill_dir = OBSIDIAN_VAULT / "13_SKILLS"
+    required_sections = [
+        "## Purpose",
+        "## Activation Trigger",
+        "## Read-First Files",
+        "## Inputs",
+        "## Workflow",
+        "## Evidence Requirements",
+        "## Output Format",
+        "## Failure Modes",
+        "## Do-Not-Touch Boundaries",
+        "## Safety Rules",
+        "## Next Action",
+    ]
+    skill_files = [
+        BOOTSTRAP / "SKILL.md",
+        skill_dir / "SKILL.md",
+        skill_dir / "RESEARCH_SKILLS_INDEX.md",
+        skill_dir / "REPLAY_EVIDENCE_SKILL.md",
+        skill_dir / "EVIDENCE_PROMOTION_SKILL.md",
+        skill_dir / "RESEARCH_STATE_SKILL.md",
+        skill_dir / "TASK_QUEUE_SKILL.md",
+        skill_dir / "SEMANTIC_LINKING_SKILL.md",
+        skill_dir / "CONTRADICTION_REVIEW_SKILL.md",
+        skill_dir / "MARKET_MEMORY_SKILL.md",
+        HERMES / "docs" / "SKILL_STARTUP_LAYER.md",
+    ]
+
+    records = []
+    for path in skill_files:
+        exists = path.exists()
+        missing_sections = []
+        if exists:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            missing_sections = [section for section in required_sections if section not in text]
+        else:
+            text = ""
+            missing_sections = required_sections[:]
+        records.append({
+            "path": path,
+            "exists": exists,
+            "missing_sections": missing_sections,
+            "size": len(text),
+        })
+
+    ok_count = sum(1 for item in records if item["exists"] and not item["missing_sections"])
+    missing_count = sum(1 for item in records if not item["exists"])
+    caution_count = len(records) - ok_count - missing_count
+    status_path = skill_dir / "SKILL_STATUS.md"
+    lines = [
+        "# Skill Status",
+        "",
+        "## Purpose",
+        "",
+        "Report whether the universal AI skill startup layer exists and contains the required sections.",
+        "",
+        "## Summary",
+        "",
+        f"- skill_files_checked: {len(records)}",
+        f"- ok_count: {ok_count}",
+        f"- caution_count: {caution_count}",
+        f"- missing_count: {missing_count}",
+        "- startup_order: START_HERE_FOR_ALL_AGENTS.md -> SKILL.md -> QUANT_OS_COMPACT_STATE.md -> MASTER_QUANT_OS_INDEX.md -> one task-relevant skill",
+        "- broad_vault_scan: No",
+        "- model_called: No",
+        "- runtime_behavior_changed: No",
+        "",
+        "## Records",
+        "",
+        "| file | status | missing_sections |",
+        "|---|---|---|",
+    ]
+    for item in records:
+        status = "MISSING"
+        if item["exists"] and not item["missing_sections"]:
+            status = "OK"
+        elif item["exists"]:
+            status = "CAUTION"
+        label = str(item["path"]).replace(str(OBSIDIAN_VAULT.parent) + "\\", "")
+        missing = ", ".join(section.replace("## ", "") for section in item["missing_sections"]) or "None"
+        lines.append(f"| `{label}` | {status} | {missing} |")
+    lines.extend([
+        "",
+        "## Safety Confirmation",
+        "",
+        "- Skills are guidance only.",
+        "- Skills do not authorize runtime changes.",
+        "- Skills do not promote hypotheses into facts.",
+        "- No trading repo files are modified by this check.",
+        "",
+        "## Next Action",
+        "",
+        "Use exactly one primary task skill after the four-file startup sequence.",
+        "",
+    ])
+    status_path.write_text("\n".join(lines), encoding="utf-8")
+
+    print(f"  skill_files_checked : {len(records)}")
+    print(f"  ok_count            : {ok_count}")
+    print(f"  caution_count       : {caution_count}")
+    print(f"  missing_count       : {missing_count}")
+    print(f"  status_report       : {status_path}")
+    print("  broad_vault_scan    : No")
+    print("  model_called        : No")
+    return {
+        "skill_files_checked": len(records),
+        "ok_count": ok_count,
+        "caution_count": caution_count,
+        "missing_count": missing_count,
+        "status_path": str(status_path),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -644,6 +760,11 @@ def main() -> None:
         action="store_true",
         help="Print replay result intake status and refresh intake dashboards.",
     )
+    parser.add_argument(
+        "--skills-status",
+        action="store_true",
+        help="Write universal AI skill startup layer status. No broad vault scan.",
+    )
 
     args = parser.parse_args()
 
@@ -670,6 +791,7 @@ def main() -> None:
         args.check_approvals,
         args.intake_replay_results,
         args.replay_result_status,
+        args.skills_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -739,6 +861,9 @@ def main() -> None:
 
     if args.replay_result_status:
         cmd_replay_result_status(update_compact=True)
+
+    if args.skills_status:
+        cmd_skills_status()
 
 
 if __name__ == "__main__":

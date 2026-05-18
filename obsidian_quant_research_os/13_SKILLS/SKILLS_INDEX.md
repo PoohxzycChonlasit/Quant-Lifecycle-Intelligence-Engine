@@ -15,7 +15,7 @@ Low to medium. Starter categories are inferred from discovered project areas and
 
 ## Uncertainty
 
-- No custom Hermes skills exist yet.
+- Skill usefulness must be validated through repeated task use.
 - No skill should be treated as authorized to change runtime behavior.
 
 ## Related Links
@@ -28,17 +28,18 @@ Low to medium. Starter categories are inferred from discovered project areas and
 - [[PLAYBOOK]]
 - [[MODELS]]
 - [[OPERATOR_DASHBOARD]]
+- [[RESEARCH_SKILLS_INDEX]]
 
 ## Starter Skill Areas
 
-- Replay evidence reading: NEEDS_EVIDENCE.
-- No-entry diagnosis summarization: NEEDS_EVIDENCE.
-- Lifecycle evidence synthesis: NEEDS_EVIDENCE.
-- Microstructure note extraction: NEEDS_EVIDENCE.
-- Contradiction tracking: NEEDS_EVIDENCE.
-- Evidence promotion review: NEEDS_EVIDENCE.
-- Hermes compact-state maintenance: NEEDS_EVIDENCE.
+- [[REPLAY_EVIDENCE_SKILL]] - replay evidence mapping, planning, approval review, and result intake.
+- [[EVIDENCE_PROMOTION_SKILL]] - conservative evidence maturity scoring and fact candidate discipline.
+- [[RESEARCH_STATE_SKILL]] - derived research state, blockers, maturity, and next actions.
+- [[TASK_QUEUE_SKILL]] - advisory research task routing and utility scoring.
+- [[SEMANTIC_LINKING_SKILL]] - deterministic entity registry and link health.
+- [[CONTRADICTION_REVIEW_SKILL]] - conflict documentation and confidence reduction.
+- [[MARKET_MEMORY_SKILL]] - recurring market condition memory, not trading edge authority.
 
 ## Next Action
 
-Create individual skill notes only after a repeatable workflow has been tested and reviewed.
+Use [[RESEARCH_SKILLS_INDEX]] to select exactly one primary skill per task.

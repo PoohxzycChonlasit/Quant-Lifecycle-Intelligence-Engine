@@ -13,8 +13,10 @@ Hermes has no trading authority.
 ## Required Reads
 
 1. `shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`
-2. `PROJECT_DISCOVERY_REPORT.md`
-3. Hermes compact state or task-specific config only when it exists and is needed
+2. `shared_ai_bootstrap\SKILL.md`
+3. `obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`
+4. `obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`
+5. One task-relevant skill only if needed
 
 ## Allowed Behavior
 
@@ -25,6 +27,7 @@ Hermes may:
 - write Hermes-owned memory and outputs
 - export research notes to the Obsidian vault when authorized
 - preserve uncertainty and contradictions
+- use exactly one primary task skill
 
 ## Forbidden Behavior
 
@@ -38,6 +41,7 @@ Hermes must not:
 - handle secrets
 - read `.env`
 - create runtime feedback loops
+- treat skill guidance as trading authority
 
 ## Research Output Requirements
 

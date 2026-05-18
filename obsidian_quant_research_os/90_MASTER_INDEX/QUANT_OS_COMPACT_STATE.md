@@ -29,6 +29,7 @@ Medium for structural facts discovered in Phase 0. Low for any future operationa
 - [[MODELS]]
 - [[OPERATOR_DASHBOARD]]
 - [[SKILLS_INDEX]]
+- [[RESEARCH_SKILLS_INDEX]]
 
 ## Current State
 
@@ -36,6 +37,7 @@ Medium for structural facts discovered in Phase 0. Low for any future operationa
 - Phase 0 discovery identified runtime boundaries, replay components, lifecycle components, and observability/logging components.
 - The vault is research-only and has no runtime authority.
 - The AI startup discipline requires bounded reading and explicit operator approval for deep research.
+- The universal skill startup layer requires the four-file startup order, then exactly one task-relevant skill.
 
 ## Safety State
 
@@ -49,9 +51,21 @@ Medium for structural facts discovered in Phase 0. Low for any future operationa
 
 Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe research workflow.
 
+## Skill Startup Summary
+
+- **Startup order**: START_HERE_FOR_ALL_AGENTS.md -> SKILL.md -> QUANT_OS_COMPACT_STATE.md -> MASTER_QUANT_OS_INDEX.md -> one task-relevant skill.
+- **Startup max**: 4 files before task-skill selection.
+- **Normal task max**: 7 files.
+- **Deep research max**: 15 files with operator approval.
+- **Full vault scan**: Forbidden without operator approval.
+- **Primary skill rule**: Use exactly one primary skill per task.
+- **Fallback skill**: TASK_QUEUE_SKILL.md when task type is unclear.
+- **Runtime authority**: No.
+- **Fact promotion authority**: No.
+
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 23:17:02
+- **Timestamp**: 2026-05-18 23:26:31
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -67,9 +81,9 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - COMPACT_STATE_FILE: OK
 - HERMES_REPORTS: NOT YET CREATED
 - startup:START_HERE_FOR_ALL_AGENTS.md: OK
-- startup:PROJECT_DISCOVERY_REPORT.md: OK
-- startup:MASTER_QUANT_OS_INDEX.md: OK
+- startup:SKILL.md: OK
 - startup:QUANT_OS_COMPACT_STATE.md: OK
+- startup:MASTER_QUANT_OS_INDEX.md: OK
 - compact_state: OK
 - ollama:qwen3:latest: AVAILABLE (qwen3:latest found in `ollama list`)
 
