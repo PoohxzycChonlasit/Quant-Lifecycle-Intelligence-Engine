@@ -30,6 +30,7 @@ from hermes_compact_state import (
     update_replay_evidence_mapping_summary,
     update_replay_collection_plan_summary,
     update_replay_approval_summary,
+    update_operator_approval_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -40,6 +41,7 @@ from hermes_task_queue import run_task_queue
 from hermes_replay_evidence import run_replay_evidence_mapping
 from hermes_replay_planner import run_replay_planner
 from hermes_replay_review import run_replay_review
+from hermes_operator_approval import run_operator_approval
 
 
 # ---------------------------------------------------------------------------
@@ -446,6 +448,37 @@ def cmd_replay_approval_dashboard(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_approval_status(update_compact: bool = True) -> dict:
+    """Parse exact operator approval markers and write approval status."""
+    _section("APPROVAL-STATUS")
+    summary = run_operator_approval(write_outputs=True)
+    print(f"  plans_checked            : {summary['plans_checked']}")
+    print(f"  valid_approvals          : {summary['valid_approvals']}")
+    print(f"  invalid_approvals        : {summary['invalid_approvals']}")
+    print(f"  approved_for_review_count: {summary['approved_for_review_count']}")
+    print(f"  next_approval_action     : {summary['next_approval_action']}")
+    print("  commands_executed        : No")
+    print("  replay_jobs_executed     : No")
+    print("  automatic_approval       : No")
+    if update_compact:
+        update_operator_approval_summary(summary)
+    return summary
+
+
+def cmd_check_approvals(update_compact: bool = True) -> dict:
+    """Check approval markers and print compact status."""
+    _section("CHECK-APPROVALS")
+    summary = run_operator_approval(write_outputs=True)
+    print(f"  plans_checked      : {summary['plans_checked']}")
+    print(f"  valid_approvals    : {summary['valid_approvals']}")
+    print(f"  invalid_approvals  : {summary['invalid_approvals']}")
+    print(f"  next_action        : {summary['next_approval_action']}")
+    print("  approval_executes  : No")
+    if update_compact:
+        update_operator_approval_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -554,6 +587,16 @@ def main() -> None:
         action="store_true",
         help="Write replay approval dashboard outputs. Does not approve automatically.",
     )
+    parser.add_argument(
+        "--approval-status",
+        action="store_true",
+        help="Parse exact operator approval markers. Does not execute commands.",
+    )
+    parser.add_argument(
+        "--check-approvals",
+        action="store_true",
+        help="Check operator approval marker validity.",
+    )
 
     args = parser.parse_args()
 
@@ -576,6 +619,8 @@ def main() -> None:
         args.next_replay_action,
         args.review_replay_plans,
         args.replay_approval_dashboard,
+        args.approval_status,
+        args.check_approvals,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -633,6 +678,12 @@ def main() -> None:
 
     if args.replay_approval_dashboard:
         cmd_replay_approval_dashboard(update_compact=True)
+
+    if args.approval_status:
+        cmd_approval_status(update_compact=True)
+
+    if args.check_approvals:
+        cmd_check_approvals(update_compact=True)
 
 
 if __name__ == "__main__":
