@@ -32,6 +32,7 @@ from hermes_compact_state import (
     update_replay_approval_summary,
     update_operator_approval_summary,
     update_replay_result_intake_summary,
+    update_skill_router_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -44,6 +45,7 @@ from hermes_replay_planner import run_replay_planner
 from hermes_replay_review import run_replay_review
 from hermes_operator_approval import run_operator_approval
 from hermes_replay_intake import run_replay_result_intake
+from hermes_skill_router import route_skill, run_skill_router_status
 
 
 # ---------------------------------------------------------------------------
@@ -632,6 +634,45 @@ def cmd_skills_status() -> dict:
     }
 
 
+def cmd_route_skill(task_text: str) -> dict:
+    """Route a task string to exactly one primary skill."""
+    _section("ROUTE-SKILL")
+    route = route_skill(task_text)
+    print(f"  task_text                 : {route['task_text']}")
+    print(f"  primary_skill             : {route['primary_skill']}")
+    print(f"  supporting_skills         : {', '.join(route['supporting_skills']) or 'None'}")
+    print(f"  reason                    : {route['reason']}")
+    print(f"  context_budget            : {route['context_budget']}")
+    print("  runtime_authority         : No")
+    print("  model_called              : No")
+    print("  broad_vault_scan          : No")
+    print()
+    print("  allowed_files:")
+    for path in route["allowed_files"]:
+        print(f"    - {path}")
+    print()
+    print("  intentionally_ignored_files:")
+    for path in route["intentionally_ignored_files"]:
+        print(f"    - {path}")
+    return route
+
+
+def cmd_skill_router_status(update_compact: bool = True) -> dict:
+    """Write skill router docs/status and optionally update compact state."""
+    _section("SKILL-ROUTER-STATUS")
+    summary = run_skill_router_status(write_outputs=True)
+    print(f"  total_skills       : {summary['total_skills']}")
+    print(f"  routing_rules      : {summary['routing_rules']}")
+    print(f"  default_skill      : {summary['default_skill']}")
+    print(f"  last_status        : {summary['last_status']}")
+    print(f"  status_report      : {summary['status_path']}")
+    print("  broad_vault_scan   : No")
+    print("  model_called       : No")
+    if update_compact:
+        update_skill_router_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -765,6 +806,16 @@ def main() -> None:
         action="store_true",
         help="Write universal AI skill startup layer status. No broad vault scan.",
     )
+    parser.add_argument(
+        "--route-skill",
+        metavar="TASK_TEXT",
+        help="Route task text to exactly one primary skill. No model calls.",
+    )
+    parser.add_argument(
+        "--skill-router-status",
+        action="store_true",
+        help="Write deterministic skill router docs/status. No broad vault scan.",
+    )
 
     args = parser.parse_args()
 
@@ -792,6 +843,8 @@ def main() -> None:
         args.intake_replay_results,
         args.replay_result_status,
         args.skills_status,
+        args.route_skill,
+        args.skill_router_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -864,6 +917,12 @@ def main() -> None:
 
     if args.skills_status:
         cmd_skills_status()
+
+    if args.route_skill:
+        cmd_route_skill(args.route_skill)
+
+    if args.skill_router_status:
+        cmd_skill_router_status(update_compact=True)
 
 
 if __name__ == "__main__":

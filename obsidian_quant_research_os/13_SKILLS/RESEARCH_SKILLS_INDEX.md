@@ -26,6 +26,7 @@ Use when an AI agent needs to choose a task skill after startup.
 2. Select exactly one primary skill.
 3. If no match is clear, select `TASK_QUEUE_SKILL.md`.
 4. Do not read every skill file.
+5. For deterministic CLI routing, use [[SKILL_ROUTER]] and [[SKILL_ROUTING_TABLE]].
 
 ## Evidence Requirements
 
@@ -46,6 +47,12 @@ State the selected skill, reason, allowed reads, allowed writes, and next safe a
 | Entity registry, related notes, orphan notes | `SEMANTIC_LINKING_SKILL.md` |
 | Conflicting evidence, rejected claims | `CONTRADICTION_REVIEW_SKILL.md` |
 | Recurring market conditions, memory extraction | `MARKET_MEMORY_SKILL.md` |
+
+## Router Links
+
+- [[SKILL_ROUTER]]
+- [[SKILL_ROUTING_TABLE]]
+- [[SKILL_ROUTER_STATUS]]
 
 ## Failure Modes
 

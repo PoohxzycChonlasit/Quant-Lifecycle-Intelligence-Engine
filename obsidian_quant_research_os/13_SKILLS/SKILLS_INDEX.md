@@ -29,6 +29,8 @@ Low to medium. Starter categories are inferred from discovered project areas and
 - [[MODELS]]
 - [[OPERATOR_DASHBOARD]]
 - [[RESEARCH_SKILLS_INDEX]]
+- [[SKILL_ROUTER]]
+- [[SKILL_ROUTING_TABLE]]
 
 ## Starter Skill Areas
 
@@ -39,6 +41,7 @@ Low to medium. Starter categories are inferred from discovered project areas and
 - [[SEMANTIC_LINKING_SKILL]] - deterministic entity registry and link health.
 - [[CONTRADICTION_REVIEW_SKILL]] - conflict documentation and confidence reduction.
 - [[MARKET_MEMORY_SKILL]] - recurring market condition memory, not trading edge authority.
+- [[SKILL_ROUTER]] - deterministic task-to-skill selection.
 
 ## Next Action
 

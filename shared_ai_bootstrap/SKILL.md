@@ -39,6 +39,8 @@ Use this immediately after `START_HERE_FOR_ALL_AGENTS.md` and before research, a
 6. Confirm allowed write targets before any edit.
 7. Preserve evidence, uncertainty, and safety boundaries in every output.
 
+For deterministic routing, use `shared_ai_bootstrap/SKILL_ROUTING_PROTOCOL.md` or Hermes `--route-skill`.
+
 ## Evidence Requirements
 
 - Facts require validation.

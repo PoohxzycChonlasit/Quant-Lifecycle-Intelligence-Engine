@@ -65,7 +65,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 23:26:31
+- **Timestamp**: 2026-05-18 23:34:02
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -225,4 +225,17 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Replay jobs executed**: No
 - **Source project modified**: No
 - **FACTS.md updated**: No
+- **Model called**: No
+
+## Skill Router Summary
+
+- **Timestamp**: 2026-05-18 23:34:00
+- **total_skills**: 7
+- **routing_rules**: 7
+- **default_skill**: TASK_QUEUE_SKILL.md
+- **last_status**: OK
+- **Exactly one primary skill**: Yes
+- **Supporting skill limit**: 2
+- **Broad vault scan**: No
+- **Runtime behavior changed**: No
 - **Model called**: No

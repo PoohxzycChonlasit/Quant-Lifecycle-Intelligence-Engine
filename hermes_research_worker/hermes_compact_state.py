@@ -30,6 +30,7 @@ _REPLAY_PLAN_SECTION_HEADING = "## Replay Collection Plan Summary"
 _REPLAY_APPROVAL_SECTION_HEADING = "## Replay Approval Summary"
 _OPERATOR_APPROVAL_SECTION_HEADING = "## Operator Approval Summary"
 _REPLAY_RESULT_INTAKE_SECTION_HEADING = "## Replay Result Intake Summary"
+_SKILL_ROUTER_SECTION_HEADING = "## Skill Router Summary"
 
 
 def read_compact_state() -> str:
@@ -356,6 +357,27 @@ def build_replay_result_intake_section(summary: dict, timestamp: str | None = No
     return "\n".join(lines)
 
 
+def build_skill_router_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Skill Router Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _SKILL_ROUTER_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **total_skills**: {summary.get('total_skills', 0)}",
+        f"- **routing_rules**: {summary.get('routing_rules', 0)}",
+        f"- **default_skill**: {summary.get('default_skill', 'TASK_QUEUE_SKILL.md')}",
+        f"- **last_status**: {summary.get('last_status', 'UNKNOWN')}",
+        "- **Exactly one primary skill**: Yes",
+        "- **Supporting skill limit**: 2",
+        "- **Broad vault scan**: No",
+        "- **Runtime behavior changed**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -534,4 +556,21 @@ def update_replay_result_intake_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update replay result intake summary: {exc}")
+        return False
+
+
+def update_skill_router_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 17 skill router summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _SKILL_ROUTER_SECTION_HEADING,
+            build_skill_router_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Skill router summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update skill router summary: {exc}")
         return False
