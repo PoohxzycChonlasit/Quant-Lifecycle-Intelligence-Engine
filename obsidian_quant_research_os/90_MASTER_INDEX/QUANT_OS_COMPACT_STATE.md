@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 21:49:08
+- **Timestamp**: 2026-05-18 22:01:54
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -97,3 +97,15 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Missing**: 0
 - **Broad vault scan**: No
 - **Report**: C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\00_DASHBOARD\MEMORY_HEALTH.md
+
+## Semantic Linking Summary
+
+- **Timestamp**: 2026-05-18 22:01:53
+- **note_count**: 14
+- **linked_notes**: 13
+- **orphan_notes**: 0
+- **entity_count**: 14
+- **duplicate_candidates**: 0
+- **coverage_ratio**: 0.9286
+- **Broad vault scan**: No
+- **Model called**: No

@@ -21,6 +21,7 @@ from hermes_utf8_guard import guard_text
 _HERMES_SECTION_HEADING = "## Last Hermes Scaffold Dry-Run"
 _KNOWLEDGE_SECTION_HEADING = "## Knowledge Summary"
 _MEMORY_SECTION_HEADING = "## Memory Health Summary"
+_SEMANTIC_SECTION_HEADING = "## Semantic Linking Summary"
 
 
 def read_compact_state() -> str:
@@ -144,6 +145,26 @@ def build_memory_health_section(summary: dict, timestamp: str | None = None) -> 
     return "\n".join(lines)
 
 
+def build_semantic_linking_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Semantic Linking Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _SEMANTIC_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **note_count**: {summary.get('note_count', 0)}",
+        f"- **linked_notes**: {summary.get('linked_notes', 0)}",
+        f"- **orphan_notes**: {summary.get('orphan_notes', 0)}",
+        f"- **entity_count**: {summary.get('entity_count', 0)}",
+        f"- **duplicate_candidates**: {summary.get('duplicate_candidates', 0)}",
+        f"- **coverage_ratio**: {summary.get('coverage_ratio', 0)}",
+        f"- **Broad vault scan**: {'Yes' if summary.get('broad_scan') else 'No'}",
+        f"- **Model called**: {'Yes' if summary.get('model_called') else 'No'}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -169,4 +190,21 @@ def update_phase6_summaries(
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update Phase 6 summaries: {exc}")
+        return False
+
+
+def update_semantic_linking_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 7 semantic linking summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _SEMANTIC_SECTION_HEADING,
+            build_semantic_linking_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Semantic linking summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update semantic linking summary: {exc}")
         return False

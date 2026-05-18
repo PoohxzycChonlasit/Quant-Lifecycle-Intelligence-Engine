@@ -23,8 +23,10 @@ from hermes_compact_state import (
     build_dry_run_update,
     update_compact_state,
     update_phase6_summaries,
+    update_semantic_linking_summary,
 )
 from hermes_knowledge import update_knowledge_index
+from hermes_linker import build_semantic_links, semantic_health_summary, write_semantic_health_report
 from hermes_memory import write_memory_health_report
 
 
@@ -197,6 +199,46 @@ def cmd_memory_health(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_semantic_health(update_compact: bool = True) -> dict:
+    """Write deterministic semantic health dashboard without registry mutation."""
+    _section("SEMANTIC-HEALTH")
+    summary = semantic_health_summary()
+    report = write_semantic_health_report(summary)
+    summary["report_path"] = report
+    print(f"  note_count           : {summary['note_count']}")
+    print(f"  linked_notes         : {summary['linked_notes']}")
+    print(f"  orphan_notes         : {summary['orphan_notes']}")
+    print(f"  entity_count         : {summary['entity_count']}")
+    print(f"  duplicate_candidates : {summary['duplicate_candidates']}")
+    print(f"  coverage_ratio       : {summary['coverage_ratio']}")
+    print(f"  broad_scan           : {'Yes' if summary['broad_scan'] else 'No'}")
+    print(f"  model_called         : {'Yes' if summary['model_called'] else 'No'}")
+    print(f"  report               : {report}")
+    if update_compact:
+        update_semantic_linking_summary(summary)
+    return summary
+
+
+def cmd_build_links(update_compact: bool = True) -> dict:
+    """Build registry, semantic health report, and compact summary only."""
+    _section("BUILD-LINKS")
+    result = build_semantic_links(write_outputs=True)
+    health = result["health"]
+    registry_summary = result["registry_summary"]
+    print(f"  registry             : {registry_summary['path']}")
+    print(f"  note_count           : {health['note_count']}")
+    print(f"  linked_notes         : {health['linked_notes']}")
+    print(f"  orphan_notes         : {health['orphan_notes']}")
+    print(f"  entity_count         : {health['entity_count']}")
+    print(f"  duplicate_candidates : {health['duplicate_candidates']}")
+    print(f"  coverage_ratio       : {health['coverage_ratio']}")
+    print("  regular notes mutated: No")
+    print("  model called         : No")
+    if update_compact:
+        update_semantic_linking_summary(health)
+    return health
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -235,10 +277,27 @@ def main() -> None:
         action="store_true",
         help="Write bounded Obsidian memory health report. No broad vault scan.",
     )
+    parser.add_argument(
+        "--semantic-health",
+        action="store_true",
+        help="Write semantic link health report from allowed notes only. No model calls.",
+    )
+    parser.add_argument(
+        "--build-links",
+        action="store_true",
+        help="Build semantic entity registry and health report. No regular note mutation.",
+    )
 
     args = parser.parse_args()
 
-    if not any([args.dry_run, args.check_paths, args.check_knowledge, args.memory_health]):
+    if not any([
+        args.dry_run,
+        args.check_paths,
+        args.check_knowledge,
+        args.memory_health,
+        args.semantic_health,
+        args.build_links,
+    ]):
         parser.print_help()
         sys.exit(0)
 
@@ -253,6 +312,12 @@ def main() -> None:
 
     if args.memory_health:
         cmd_memory_health(update_compact=True)
+
+    if args.semantic_health:
+        cmd_semantic_health(update_compact=True)
+
+    if args.build_links:
+        cmd_build_links(update_compact=True)
 
 
 if __name__ == "__main__":
