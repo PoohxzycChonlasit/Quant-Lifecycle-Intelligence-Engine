@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 23:07:27
+- **Timestamp**: 2026-05-18 23:17:02
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -197,3 +197,18 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Replay jobs executed**: No
 - **Automatic approval**: No
 - **Source project modified**: No
+
+## Replay Result Intake Summary
+
+- **Timestamp**: 2026-05-18 23:17:02
+- **result_files_found**: 44
+- **classified_results**: 40
+- **supports_count**: 9
+- **contradicts_count**: 12
+- **inconclusive_count**: 16
+- **needs_review_count**: 7
+- **next_result_review**: Review RR-001: runtime\reports\candidate_path_observability_2026-05-11_0421_to_0423_run_20260511T042128Z_41736_e8dc5f04.json
+- **Replay jobs executed**: No
+- **Source project modified**: No
+- **FACTS.md updated**: No
+- **Model called**: No

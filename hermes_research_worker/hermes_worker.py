@@ -31,6 +31,7 @@ from hermes_compact_state import (
     update_replay_collection_plan_summary,
     update_replay_approval_summary,
     update_operator_approval_summary,
+    update_replay_result_intake_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -42,6 +43,7 @@ from hermes_replay_evidence import run_replay_evidence_mapping
 from hermes_replay_planner import run_replay_planner
 from hermes_replay_review import run_replay_review
 from hermes_operator_approval import run_operator_approval
+from hermes_replay_intake import run_replay_result_intake
 
 
 # ---------------------------------------------------------------------------
@@ -479,6 +481,41 @@ def cmd_check_approvals(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_intake_replay_results(update_compact: bool = True) -> dict:
+    """Index and classify externally produced replay result files."""
+    _section("INTAKE-REPLAY-RESULTS")
+    summary = run_replay_result_intake(write_outputs=True)
+    print(f"  result_files_found   : {summary['result_files_found']}")
+    print(f"  classified_results   : {summary['classified_results']}")
+    print(f"  supports_count       : {summary['supports_count']}")
+    print(f"  contradicts_count    : {summary['contradicts_count']}")
+    print(f"  inconclusive_count   : {summary['inconclusive_count']}")
+    print(f"  needs_review_count   : {summary['needs_review_count']}")
+    print(f"  next_result_review   : {summary['next_result_review']}")
+    print("  replay_jobs_executed : No")
+    print("  source_writes        : No")
+    print("  fact_updates         : No")
+    if update_compact:
+        update_replay_result_intake_summary(summary)
+    return summary
+
+
+def cmd_replay_result_status(update_compact: bool = True) -> dict:
+    """Print replay result intake status and refresh review reports."""
+    _section("REPLAY-RESULT-STATUS")
+    summary = run_replay_result_intake(write_outputs=True)
+    print(f"  manual_results_dir   : {summary['manual_results_dir']}")
+    print(f"  result_files_found   : {summary['result_files_found']}")
+    print(f"  classified_results   : {summary['classified_results']}")
+    print(f"  needs_review_count   : {summary['needs_review_count']}")
+    print(f"  next_result_review   : {summary['next_result_review']}")
+    print("  no_fact_promotion    : Yes")
+    print("  model_called         : No")
+    if update_compact:
+        update_replay_result_intake_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -597,6 +634,16 @@ def main() -> None:
         action="store_true",
         help="Check operator approval marker validity.",
     )
+    parser.add_argument(
+        "--intake-replay-results",
+        action="store_true",
+        help="Index and classify externally produced replay result files. Does not run replay.",
+    )
+    parser.add_argument(
+        "--replay-result-status",
+        action="store_true",
+        help="Print replay result intake status and refresh intake dashboards.",
+    )
 
     args = parser.parse_args()
 
@@ -621,6 +668,8 @@ def main() -> None:
         args.replay_approval_dashboard,
         args.approval_status,
         args.check_approvals,
+        args.intake_replay_results,
+        args.replay_result_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -684,6 +733,12 @@ def main() -> None:
 
     if args.check_approvals:
         cmd_check_approvals(update_compact=True)
+
+    if args.intake_replay_results:
+        cmd_intake_replay_results(update_compact=True)
+
+    if args.replay_result_status:
+        cmd_replay_result_status(update_compact=True)
 
 
 if __name__ == "__main__":

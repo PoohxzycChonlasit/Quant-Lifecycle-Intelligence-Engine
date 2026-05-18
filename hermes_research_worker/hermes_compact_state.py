@@ -29,6 +29,7 @@ _REPLAY_EVIDENCE_SECTION_HEADING = "## Replay Evidence Mapping Summary"
 _REPLAY_PLAN_SECTION_HEADING = "## Replay Collection Plan Summary"
 _REPLAY_APPROVAL_SECTION_HEADING = "## Replay Approval Summary"
 _OPERATOR_APPROVAL_SECTION_HEADING = "## Operator Approval Summary"
+_REPLAY_RESULT_INTAKE_SECTION_HEADING = "## Replay Result Intake Summary"
 
 
 def read_compact_state() -> str:
@@ -332,6 +333,29 @@ def build_operator_approval_section(summary: dict, timestamp: str | None = None)
     return "\n".join(lines)
 
 
+def build_replay_result_intake_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Replay Result Intake Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _REPLAY_RESULT_INTAKE_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **result_files_found**: {summary.get('result_files_found', 0)}",
+        f"- **classified_results**: {summary.get('classified_results', 0)}",
+        f"- **supports_count**: {summary.get('supports_count', 0)}",
+        f"- **contradicts_count**: {summary.get('contradicts_count', 0)}",
+        f"- **inconclusive_count**: {summary.get('inconclusive_count', 0)}",
+        f"- **needs_review_count**: {summary.get('needs_review_count', 0)}",
+        f"- **next_result_review**: {summary.get('next_result_review', 'No replay results found for review.')}",
+        "- **Replay jobs executed**: No",
+        "- **Source project modified**: No",
+        "- **FACTS.md updated**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -493,4 +517,21 @@ def update_operator_approval_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update operator approval summary: {exc}")
+        return False
+
+
+def update_replay_result_intake_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 15 replay result intake summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _REPLAY_RESULT_INTAKE_SECTION_HEADING,
+            build_replay_result_intake_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Replay result intake summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update replay result intake summary: {exc}")
         return False
