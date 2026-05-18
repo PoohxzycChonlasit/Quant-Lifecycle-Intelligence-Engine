@@ -23,6 +23,7 @@ _KNOWLEDGE_SECTION_HEADING = "## Knowledge Summary"
 _MEMORY_SECTION_HEADING = "## Memory Health Summary"
 _SEMANTIC_SECTION_HEADING = "## Semantic Linking Summary"
 _EVIDENCE_SECTION_HEADING = "## Evidence Promotion Summary"
+_RESEARCH_STATE_SECTION_HEADING = "## Research State Summary"
 
 
 def read_compact_state() -> str:
@@ -187,6 +188,28 @@ def build_evidence_promotion_section(summary: dict, timestamp: str | None = None
     return "\n".join(lines)
 
 
+def build_research_state_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Research State Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    next_actions = summary.get("next_best_actions", [])
+    next_best_action = next_actions[0] if next_actions else "NEEDS_EVIDENCE"
+    lines = [
+        _RESEARCH_STATE_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **phase**: {summary.get('phase', 'unknown')}",
+        f"- **maturity_score**: {summary.get('maturity_score', 0)}",
+        f"- **fact_count**: {summary.get('fact_count', 0)}",
+        f"- **weak_signal_count**: {summary.get('weak_signal_count', 0)}",
+        f"- **active_blocker_count**: {len(summary.get('active_blockers', []))}",
+        f"- **next_best_action**: {next_best_action}",
+        "- **Derived state only**: Yes",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -246,4 +269,21 @@ def update_evidence_promotion_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update evidence promotion summary: {exc}")
+        return False
+
+
+def update_research_state_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 9 research state summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _RESEARCH_STATE_SECTION_HEADING,
+            build_research_state_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Research state summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update research state summary: {exc}")
         return False

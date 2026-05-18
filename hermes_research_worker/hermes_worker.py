@@ -25,11 +25,13 @@ from hermes_compact_state import (
     update_phase6_summaries,
     update_semantic_linking_summary,
     update_evidence_promotion_summary,
+    update_research_state_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
 from hermes_linker import build_semantic_links, semantic_health_summary, write_semantic_health_report
 from hermes_memory import write_memory_health_report
+from hermes_research_state import run_research_state
 
 
 # ---------------------------------------------------------------------------
@@ -265,6 +267,34 @@ def cmd_promotion(update_compact: bool = True) -> dict:
     return cmd_evidence(update_compact=update_compact)
 
 
+def cmd_research_state(update_compact: bool = True) -> dict:
+    """Build derived research state dashboards and compact summary."""
+    _section("RESEARCH-STATE")
+    summary = run_research_state(write_outputs=True)
+    print(f"  phase                : {summary['phase']}")
+    print(f"  maturity_score       : {summary['maturity_score']}")
+    print(f"  fact_count           : {summary['fact_count']}")
+    print(f"  weak_signal_count    : {summary['weak_signal_count']}")
+    print(f"  active_blocker_count : {len(summary['active_blockers'])}")
+    print(f"  next_best_action     : {summary['next_best_actions'][0] if summary['next_best_actions'] else 'NEEDS_EVIDENCE'}")
+    print("  derived_state_only   : Yes")
+    print("  model_called         : No")
+    if update_compact:
+        update_research_state_summary(summary)
+    return summary
+
+
+def cmd_next_research(update_compact: bool = True) -> dict:
+    """Build next-best-research action dashboard."""
+    _section("NEXT-RESEARCH")
+    summary = run_research_state(write_outputs=True)
+    for idx, action in enumerate(summary["next_best_actions"], 1):
+        print(f"  {idx}. {action}")
+    if update_compact:
+        update_research_state_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -323,6 +353,16 @@ def main() -> None:
         action="store_true",
         help="Alias for --evidence. Writes promotion outputs only.",
     )
+    parser.add_argument(
+        "--research-state",
+        action="store_true",
+        help="Write derived research state dashboards. No model calls or broad scans.",
+    )
+    parser.add_argument(
+        "--next-research",
+        action="store_true",
+        help="Write and print next best research actions.",
+    )
 
     args = parser.parse_args()
 
@@ -335,6 +375,8 @@ def main() -> None:
         args.build_links,
         args.evidence,
         args.promotion,
+        args.research_state,
+        args.next_research,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -362,6 +404,12 @@ def main() -> None:
 
     if args.promotion:
         cmd_promotion(update_compact=True)
+
+    if args.research_state:
+        cmd_research_state(update_compact=True)
+
+    if args.next_research:
+        cmd_next_research(update_compact=True)
 
 
 if __name__ == "__main__":
