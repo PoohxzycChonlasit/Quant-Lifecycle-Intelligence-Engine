@@ -25,6 +25,7 @@ _SEMANTIC_SECTION_HEADING = "## Semantic Linking Summary"
 _EVIDENCE_SECTION_HEADING = "## Evidence Promotion Summary"
 _RESEARCH_STATE_SECTION_HEADING = "## Research State Summary"
 _TASK_QUEUE_SECTION_HEADING = "## Task Queue Summary"
+_REPLAY_EVIDENCE_SECTION_HEADING = "## Replay Evidence Mapping Summary"
 
 
 def read_compact_state() -> str:
@@ -238,6 +239,32 @@ def build_task_queue_section(summary: dict, timestamp: str | None = None) -> str
     return "\n".join(lines)
 
 
+def build_replay_evidence_mapping_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Replay Evidence Mapping Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    highest = summary.get("highest_priority_replay_mapping")
+    if hasattr(highest, "signal_id"):
+        highest_label = f"{highest.signal_id}: {highest.needed_evidence_type}"
+    elif isinstance(highest, dict):
+        highest_label = f"{highest.get('signal_id', 'NONE')}: {highest.get('needed_evidence_type', 'No mapping')}"
+    else:
+        highest_label = "NONE"
+    lines = [
+        _REPLAY_EVIDENCE_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **weak_signals_mapped**: {summary.get('weak_signals_mapped', 0)}",
+        f"- **missing_replay_evidence**: {summary.get('missing_replay_evidence', 0)}",
+        f"- **replay_collection_queue_count**: {summary.get('replay_collection_queue_count', 0)}",
+        f"- **highest_priority_replay_mapping**: {highest_label}",
+        "- **Replay jobs executed**: No",
+        "- **Source project modified**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -331,4 +358,21 @@ def update_task_queue_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update task queue summary: {exc}")
+        return False
+
+
+def update_replay_evidence_mapping_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 11 replay evidence mapping summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _REPLAY_EVIDENCE_SECTION_HEADING,
+            build_replay_evidence_mapping_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Replay evidence mapping summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update replay evidence mapping summary: {exc}")
         return False

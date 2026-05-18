@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 22:26:01
+- **Timestamp**: 2026-05-18 22:33:39
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -145,4 +145,15 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **next_operator_action**: Collect replay evidence for the 13 weak signals before any promotion.
 - **Queue authority**: advisory only
 - **Runtime behavior changed**: No
+- **Model called**: No
+
+## Replay Evidence Mapping Summary
+
+- **Timestamp**: 2026-05-18 22:33:38
+- **weak_signals_mapped**: 13
+- **missing_replay_evidence**: 13
+- **replay_collection_queue_count**: 13
+- **highest_priority_replay_mapping**: WS-009: Evidence separating module presence from validated edge
+- **Replay jobs executed**: No
+- **Source project modified**: No
 - **Model called**: No

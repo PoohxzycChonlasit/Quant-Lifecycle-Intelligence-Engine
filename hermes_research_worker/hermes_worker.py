@@ -27,6 +27,7 @@ from hermes_compact_state import (
     update_evidence_promotion_summary,
     update_research_state_summary,
     update_task_queue_summary,
+    update_replay_evidence_mapping_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -34,6 +35,7 @@ from hermes_linker import build_semantic_links, semantic_health_summary, write_s
 from hermes_memory import write_memory_health_report
 from hermes_research_state import run_research_state
 from hermes_task_queue import run_task_queue
+from hermes_replay_evidence import run_replay_evidence_mapping
 
 
 # ---------------------------------------------------------------------------
@@ -335,6 +337,44 @@ def cmd_next_task(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_map_replay_evidence(update_compact: bool = True) -> dict:
+    """Map weak signals to replay evidence sources without running replay."""
+    _section("MAP-REPLAY-EVIDENCE")
+    summary = run_replay_evidence_mapping(write_outputs=True)
+    highest = summary["highest_priority_replay_mapping"]
+    print(f"  weak_signals_mapped           : {summary['weak_signals_mapped']}")
+    print(f"  replay_sources_found          : {summary['replay_sources_found']}")
+    print(f"  missing_replay_evidence       : {summary['missing_replay_evidence']}")
+    print(f"  replay_collection_queue_count : {summary['replay_collection_queue_count']}")
+    print(f"  highest_priority_mapping      : {highest.signal_id if highest else 'NONE'}")
+    print("  replay_jobs_executed          : No")
+    print("  source_project_modified       : No")
+    print("  model_called                  : No")
+    if update_compact:
+        update_replay_evidence_mapping_summary(summary)
+    return summary
+
+
+def cmd_replay_queue(update_compact: bool = True) -> dict:
+    """Write replay collection queue and print top mapping."""
+    _section("REPLAY-QUEUE")
+    summary = run_replay_evidence_mapping(write_outputs=True)
+    highest = summary["highest_priority_replay_mapping"]
+    print(f"  queue_count : {summary['replay_collection_queue_count']}")
+    if highest:
+        print(f"  signal_id   : {highest.signal_id}")
+        print(f"  entity      : {highest.entity}")
+        print(f"  priority    : {highest.priority}")
+        print(f"  evidence    : {highest.needed_evidence_type}")
+        print(f"  next_step   : {highest.next_safe_command_suggestion}")
+    else:
+        print("  No replay mapping is available.")
+    print("  advisory_only: Yes")
+    if update_compact:
+        update_replay_evidence_mapping_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -413,6 +453,16 @@ def main() -> None:
         action="store_true",
         help="Write queue dashboards and print the highest-utility advisory task.",
     )
+    parser.add_argument(
+        "--map-replay-evidence",
+        action="store_true",
+        help="Map weak signals to replay evidence sources. Does not run replay jobs.",
+    )
+    parser.add_argument(
+        "--replay-queue",
+        action="store_true",
+        help="Write replay collection queue and print the highest-priority mapping.",
+    )
 
     args = parser.parse_args()
 
@@ -429,6 +479,8 @@ def main() -> None:
         args.next_research,
         args.task_queue,
         args.next_task,
+        args.map_replay_evidence,
+        args.replay_queue,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -468,6 +520,12 @@ def main() -> None:
 
     if args.next_task:
         cmd_next_task(update_compact=True)
+
+    if args.map_replay_evidence:
+        cmd_map_replay_evidence(update_compact=True)
+
+    if args.replay_queue:
+        cmd_replay_queue(update_compact=True)
 
 
 if __name__ == "__main__":
