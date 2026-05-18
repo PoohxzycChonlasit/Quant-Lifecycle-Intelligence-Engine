@@ -26,6 +26,7 @@ _EVIDENCE_SECTION_HEADING = "## Evidence Promotion Summary"
 _RESEARCH_STATE_SECTION_HEADING = "## Research State Summary"
 _TASK_QUEUE_SECTION_HEADING = "## Task Queue Summary"
 _REPLAY_EVIDENCE_SECTION_HEADING = "## Replay Evidence Mapping Summary"
+_REPLAY_PLAN_SECTION_HEADING = "## Replay Collection Plan Summary"
 
 
 def read_compact_state() -> str:
@@ -265,6 +266,27 @@ def build_replay_evidence_mapping_section(summary: dict, timestamp: str | None =
     return "\n".join(lines)
 
 
+def build_replay_collection_plan_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Replay Collection Plan Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _REPLAY_PLAN_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **plans_created**: {summary.get('plans_created', 0)}",
+        f"- **review_required_count**: {summary.get('review_required_count', 0)}",
+        f"- **high_confidence_commands**: {summary.get('high_confidence_commands', 0)}",
+        f"- **blocked_plans**: {summary.get('blocked_plans', 0)}",
+        f"- **next_replay_action**: {summary.get('next_replay_action', 'No replay plan is available.')}",
+        "- **Commands executed**: No",
+        "- **Replay jobs executed**: No",
+        "- **Source project modified**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -375,4 +397,21 @@ def update_replay_evidence_mapping_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update replay evidence mapping summary: {exc}")
+        return False
+
+
+def update_replay_collection_plan_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 12 replay collection plan summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _REPLAY_PLAN_SECTION_HEADING,
+            build_replay_collection_plan_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Replay collection plan summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update replay collection plan summary: {exc}")
         return False

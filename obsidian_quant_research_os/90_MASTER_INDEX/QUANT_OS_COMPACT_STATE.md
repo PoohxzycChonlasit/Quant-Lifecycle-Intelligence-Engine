@@ -51,7 +51,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 22:33:39
+- **Timestamp**: 2026-05-18 22:53:27
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -154,6 +154,19 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **missing_replay_evidence**: 13
 - **replay_collection_queue_count**: 13
 - **highest_priority_replay_mapping**: WS-009: Evidence separating module presence from validated edge
+- **Replay jobs executed**: No
+- **Source project modified**: No
+- **Model called**: No
+
+## Replay Collection Plan Summary
+
+- **Timestamp**: 2026-05-18 22:53:27
+- **plans_created**: 13
+- **review_required_count**: 13
+- **high_confidence_commands**: 0
+- **blocked_plans**: 0
+- **next_replay_action**: Review RP-001-WS-009 for WS-009: Review candidate command and mapped files; approve or revise before any replay job.
+- **Commands executed**: No
 - **Replay jobs executed**: No
 - **Source project modified**: No
 - **Model called**: No

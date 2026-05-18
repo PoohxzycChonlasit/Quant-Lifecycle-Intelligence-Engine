@@ -28,6 +28,7 @@ from hermes_compact_state import (
     update_research_state_summary,
     update_task_queue_summary,
     update_replay_evidence_mapping_summary,
+    update_replay_collection_plan_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -36,6 +37,7 @@ from hermes_memory import write_memory_health_report
 from hermes_research_state import run_research_state
 from hermes_task_queue import run_task_queue
 from hermes_replay_evidence import run_replay_evidence_mapping
+from hermes_replay_planner import run_replay_planner
 
 
 # ---------------------------------------------------------------------------
@@ -375,6 +377,41 @@ def cmd_replay_queue(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_replay_plan(update_compact: bool = True) -> dict:
+    """Build operator-reviewed replay collection command plans."""
+    _section("REPLAY-PLAN")
+    summary = run_replay_planner(write_outputs=True)
+    print(f"  plans_created           : {summary['plans_created']}")
+    print(f"  review_required_count   : {summary['review_required_count']}")
+    print(f"  high_confidence_commands: {summary['high_confidence_commands']}")
+    print(f"  blocked_plans           : {summary['blocked_plans']}")
+    print(f"  next_replay_action      : {summary['next_replay_action']}")
+    print("  commands_executed       : No")
+    print("  replay_jobs_executed    : No")
+    print("  source_project_modified : No")
+    if update_compact:
+        update_replay_collection_plan_summary(summary)
+    return summary
+
+
+def cmd_next_replay_action(update_compact: bool = True) -> dict:
+    """Print the next operator-reviewed replay plan action."""
+    _section("NEXT-REPLAY-ACTION")
+    summary = run_replay_planner(write_outputs=True)
+    next_plan = summary["next_plan"]
+    print(f"  next_replay_action: {summary['next_replay_action']}")
+    if next_plan:
+        print(f"  plan_id           : {next_plan.plan_id}")
+        print(f"  weak_signal_id    : {next_plan.weak_signal_id}")
+        print(f"  review_status     : {next_plan.review_status}")
+        print(f"  command_confidence: {next_plan.command_confidence}")
+        print(f"  candidate_command : {next_plan.candidate_command}")
+    print("  advisory_only     : Yes")
+    if update_compact:
+        update_replay_collection_plan_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -463,6 +500,16 @@ def main() -> None:
         action="store_true",
         help="Write replay collection queue and print the highest-priority mapping.",
     )
+    parser.add_argument(
+        "--replay-plan",
+        action="store_true",
+        help="Write operator-reviewed replay command plans. Does not execute commands.",
+    )
+    parser.add_argument(
+        "--next-replay-action",
+        action="store_true",
+        help="Write replay plans and print the next operator action.",
+    )
 
     args = parser.parse_args()
 
@@ -481,6 +528,8 @@ def main() -> None:
         args.next_task,
         args.map_replay_evidence,
         args.replay_queue,
+        args.replay_plan,
+        args.next_replay_action,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -526,6 +575,12 @@ def main() -> None:
 
     if args.replay_queue:
         cmd_replay_queue(update_compact=True)
+
+    if args.replay_plan:
+        cmd_replay_plan(update_compact=True)
+
+    if args.next_replay_action:
+        cmd_next_replay_action(update_compact=True)
 
 
 if __name__ == "__main__":
