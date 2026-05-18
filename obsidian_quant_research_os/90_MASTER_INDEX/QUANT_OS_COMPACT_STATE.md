@@ -65,7 +65,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Last Hermes Scaffold Dry-Run
 
-- **Timestamp**: 2026-05-18 23:34:02
+- **Timestamp**: 2026-05-18 23:44:53
 - **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
 - **Runtime behavior changed**: No
 - **Live behavior changed**: No
@@ -236,6 +236,19 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **last_status**: OK
 - **Exactly one primary skill**: Yes
 - **Supporting skill limit**: 2
+- **Broad vault scan**: No
+- **Runtime behavior changed**: No
+- **Model called**: No
+
+## Skill Audit Summary
+
+- **Timestamp**: 2026-05-18 23:44:52
+- **skills_checked**: 12
+- **skills_ok**: 12
+- **cautions**: 0
+- **missing**: 0
+- **startup_compliance_status**: COMPLIANT
+- **next_audit_action**: Continue using deterministic skill routing before task-specific work.
 - **Broad vault scan**: No
 - **Runtime behavior changed**: No
 - **Model called**: No

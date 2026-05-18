@@ -31,6 +31,7 @@ _REPLAY_APPROVAL_SECTION_HEADING = "## Replay Approval Summary"
 _OPERATOR_APPROVAL_SECTION_HEADING = "## Operator Approval Summary"
 _REPLAY_RESULT_INTAKE_SECTION_HEADING = "## Replay Result Intake Summary"
 _SKILL_ROUTER_SECTION_HEADING = "## Skill Router Summary"
+_SKILL_AUDIT_SECTION_HEADING = "## Skill Audit Summary"
 
 
 def read_compact_state() -> str:
@@ -378,6 +379,27 @@ def build_skill_router_section(summary: dict, timestamp: str | None = None) -> s
     return "\n".join(lines)
 
 
+def build_skill_audit_section(summary: dict, timestamp: str | None = None) -> str:
+    """Build the compact-state Skill Audit Summary section."""
+    ts = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = [
+        _SKILL_AUDIT_SECTION_HEADING,
+        "",
+        f"- **Timestamp**: {ts}",
+        f"- **skills_checked**: {summary.get('skills_checked', 0)}",
+        f"- **skills_ok**: {summary.get('skills_ok', 0)}",
+        f"- **cautions**: {summary.get('cautions', 0)}",
+        f"- **missing**: {summary.get('missing', 0)}",
+        f"- **startup_compliance_status**: {summary.get('startup_compliance_status', 'UNKNOWN')}",
+        f"- **next_audit_action**: {summary.get('next_audit_action', 'Run --skill-audit.')}",
+        "- **Broad vault scan**: No",
+        "- **Runtime behavior changed**: No",
+        "- **Model called**: No",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def update_phase6_summaries(
     knowledge_summary: dict | None = None,
     memory_summary: dict | None = None,
@@ -573,4 +595,21 @@ def update_skill_router_summary(summary: dict) -> bool:
         return True
     except Exception as exc:
         print(f"[hermes_compact_state] ERROR: could not update skill router summary: {exc}")
+        return False
+
+
+def update_skill_audit_summary(summary: dict) -> bool:
+    """Update compact state with the Phase 18 skill audit summary."""
+    try:
+        existing = read_compact_state()
+        updated = _replace_or_append_section(
+            existing,
+            _SKILL_AUDIT_SECTION_HEADING,
+            build_skill_audit_section(summary),
+        )
+        COMPACT_STATE_FILE.write_text(updated, encoding="utf-8")
+        print(f"[hermes_compact_state] Skill audit summary updated: {COMPACT_STATE_FILE}")
+        return True
+    except Exception as exc:
+        print(f"[hermes_compact_state] ERROR: could not update skill audit summary: {exc}")
         return False

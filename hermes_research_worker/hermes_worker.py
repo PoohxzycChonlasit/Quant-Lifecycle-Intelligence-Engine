@@ -33,6 +33,7 @@ from hermes_compact_state import (
     update_operator_approval_summary,
     update_replay_result_intake_summary,
     update_skill_router_summary,
+    update_skill_audit_summary,
 )
 from hermes_evidence_promotion import run_evidence_analysis
 from hermes_knowledge import update_knowledge_index
@@ -46,6 +47,7 @@ from hermes_replay_review import run_replay_review
 from hermes_operator_approval import run_operator_approval
 from hermes_replay_intake import run_replay_result_intake
 from hermes_skill_router import route_skill, run_skill_router_status
+from hermes_skill_audit import run_skill_usage_audit, run_startup_compliance
 
 
 # ---------------------------------------------------------------------------
@@ -673,6 +675,41 @@ def cmd_skill_router_status(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_skill_audit(update_compact: bool = True) -> dict:
+    """Run deterministic skill usage audit and write compliance reports."""
+    _section("SKILL-AUDIT")
+    summary = run_skill_usage_audit(write_outputs=True)
+    print(f"  skills_checked             : {summary['skills_checked']}")
+    print(f"  skills_ok                  : {summary['skills_ok']}")
+    print(f"  cautions                   : {summary['cautions']}")
+    print(f"  missing                    : {summary['missing']}")
+    print(f"  startup_compliance_status  : {summary['startup_compliance_status']}")
+    print(f"  next_audit_action          : {summary['next_audit_action']}")
+    print("  broad_vault_scan           : No")
+    print("  model_called               : No")
+    print("  runtime_behavior_changed   : No")
+    if update_compact:
+        update_skill_audit_summary(summary)
+    return summary
+
+
+def cmd_startup_compliance(update_compact: bool = True) -> dict:
+    """Run startup compliance audit and write operator-facing reports."""
+    _section("STARTUP-COMPLIANCE")
+    summary = run_startup_compliance(write_outputs=True)
+    print(f"  startup_compliance_status  : {summary['startup_compliance_status']}")
+    print(f"  skills_checked             : {summary['skills_checked']}")
+    print(f"  skills_ok                  : {summary['skills_ok']}")
+    print(f"  cautions                   : {summary['cautions']}")
+    print(f"  missing                    : {summary['missing']}")
+    print(f"  default_skill_fallback     : {summary['default_skill_fallback']}")
+    print("  skill_router_summary       : Checked")
+    print("  runtime_authority_claims   : None found" if summary["cautions"] == 0 else "  runtime_authority_claims   : Review cautions")
+    if update_compact:
+        update_skill_audit_summary(summary)
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -816,6 +853,16 @@ def main() -> None:
         action="store_true",
         help="Write deterministic skill router docs/status. No broad vault scan.",
     )
+    parser.add_argument(
+        "--skill-audit",
+        action="store_true",
+        help="Audit skill startup and routing compliance. No broad vault scan.",
+    )
+    parser.add_argument(
+        "--startup-compliance",
+        action="store_true",
+        help="Write startup compliance report for AI workflow discipline.",
+    )
 
     args = parser.parse_args()
 
@@ -845,6 +892,8 @@ def main() -> None:
         args.skills_status,
         args.route_skill,
         args.skill_router_status,
+        args.skill_audit,
+        args.startup_compliance,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -923,6 +972,12 @@ def main() -> None:
 
     if args.skill_router_status:
         cmd_skill_router_status(update_compact=True)
+
+    if args.skill_audit:
+        cmd_skill_audit(update_compact=True)
+
+    if args.startup_compliance:
+        cmd_startup_compliance(update_compact=True)
 
 
 if __name__ == "__main__":
