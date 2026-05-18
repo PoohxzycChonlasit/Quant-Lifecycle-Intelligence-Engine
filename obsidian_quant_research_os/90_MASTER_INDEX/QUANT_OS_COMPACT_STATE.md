@@ -48,3 +48,27 @@ Medium for structural facts discovered in Phase 0. Low for any future operationa
 ## Next Action
 
 Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe research workflow.
+
+## Last Hermes Scaffold Dry-Run
+
+- **Timestamp**: 2026-05-18 21:40:33
+- **Mode**: dry-run (no model called, no Telegram, no autonomous loop)
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Secrets touched**: No
+
+### Path / File Checks
+- ROOT: OK
+- SOURCE_PROJECT: OK
+- OBSIDIAN_VAULT: OK
+- QUANT_RESEARCH_OS: OK
+- BOOTSTRAP: OK
+- HERMES: OK
+- COMPACT_STATE_FILE: OK
+- HERMES_REPORTS: NOT YET CREATED
+- startup:START_HERE_FOR_ALL_AGENTS.md: OK
+- startup:PROJECT_DISCOVERY_REPORT.md: OK
+- startup:MASTER_QUANT_OS_INDEX.md: OK
+- startup:QUANT_OS_COMPACT_STATE.md: OK
+- compact_state: OK
+- ollama:qwen3:latest: AVAILABLE (qwen3:latest found in `ollama list`)
