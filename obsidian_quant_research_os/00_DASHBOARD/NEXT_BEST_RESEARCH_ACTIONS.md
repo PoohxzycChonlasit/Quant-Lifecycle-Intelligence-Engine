@@ -2,11 +2,10 @@
 
 ## Next Best Research Actions
 
-1. Collect replay evidence for the 13 weak signals before any promotion.
-2. Run bounded replay analysis on the highest-value weak signals; keep outputs research-only.
-3. Do not edit FACTS.md; wait for replay/OOS evidence and operator review.
-4. Review semantic coverage gaps without broad vault scans.
-5. Preserve uncertainty labels in all downstream reports.
+1. Run bounded replay analysis on the highest-value weak signals; keep outputs research-only.
+2. Do not edit FACTS.md; wait for replay/OOS evidence and operator review.
+3. Review semantic coverage gaps without broad vault scans.
+4. Preserve uncertainty labels in all downstream reports.
 
 ## Ranking Basis
 

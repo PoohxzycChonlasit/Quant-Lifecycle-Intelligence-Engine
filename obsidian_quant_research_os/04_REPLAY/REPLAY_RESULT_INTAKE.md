@@ -6,7 +6,7 @@ Index and classify replay result files produced externally or manually.
 
 ## Manual Drop Folder
 
-- `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\04_REPLAY\manual_results`
+- `C:\quant\obsidian_quant_research_os\04_REPLAY\manual_results`
 
 ## Summary
 

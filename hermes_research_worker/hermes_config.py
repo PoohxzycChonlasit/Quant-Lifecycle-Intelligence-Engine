@@ -5,12 +5,15 @@ RESEARCH_ONLY and NO_RUNTIME_WRITES are hard-coded True.
 These must not be overridden at runtime without explicit operator approval.
 """
 
+import os
+
 from hermes_paths import expected_startup_files
 
 # ---------------------------------------------------------------------------
 # Model
 # ---------------------------------------------------------------------------
-MODEL = "qwen3:latest"
+MODEL = os.environ.get("HERMES_MODEL", "qwen3:latest")
+FALLBACK_MODEL = os.environ.get("HERMES_FALLBACK_MODEL", "qwen2.5:latest")
 
 # ---------------------------------------------------------------------------
 # Safety flags — do not change without operator approval
@@ -32,13 +35,13 @@ STARTUP_FILES = expected_startup_files()
 # ---------------------------------------------------------------------------
 # Ollama endpoint (local; no remote calls unless operator approves)
 # ---------------------------------------------------------------------------
-OLLAMA_HOST    = "http://localhost:11434"
-OLLAMA_TIMEOUT = 10  # seconds for subprocess availability check
+OLLAMA_HOST    = os.environ.get("HERMES_OLLAMA_HOST", "http://localhost:11434")
+OLLAMA_TIMEOUT = int(os.environ.get("HERMES_OLLAMA_TIMEOUT", "30"))
 
 # ---------------------------------------------------------------------------
 # Telegram — disabled in scaffold phase
 # ---------------------------------------------------------------------------
-TELEGRAM_ENABLED = False  # Must remain False until Telegram module is wired
+TELEGRAM_ENABLED = os.environ.get("HERMES_TELEGRAM_ENABLED", "").lower() in {"1", "true", "yes", "on"}
 
 # ---------------------------------------------------------------------------
 # Autonomous loop — disabled in scaffold phase

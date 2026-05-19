@@ -6,7 +6,7 @@ The Obsidian Research OS is long-term research memory, not runtime authority. Re
 
 ## Future Vault Path
 
-`C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os`
+`C:\quant\obsidian_quant_research_os`
 
 ## Retrieval Order
 

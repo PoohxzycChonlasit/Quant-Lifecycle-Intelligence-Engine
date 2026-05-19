@@ -6,8 +6,8 @@ Provide the top-level navigation map for the Obsidian Quant Research OS vault.
 
 ## Evidence / Source
 
-- `C:\Users\POOHXYZ\Desktop\quant\PROJECT_DISCOVERY_REPORT.md`
-- `C:\Users\POOHXYZ\Desktop\quant\shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`
+- `C:\quant\PROJECT_DISCOVERY_REPORT.md`
+- `C:\quant\shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`
 
 ## Confidence
 

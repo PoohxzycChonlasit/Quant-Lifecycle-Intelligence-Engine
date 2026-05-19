@@ -12,7 +12,7 @@ Provide top-level navigation for the QUANT_RESEARCH_OS governance and doctrine l
 
 ## Scope
 
-All documents within `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS`. This index does not cover the source project, the Obsidian vault, or any runtime files.
+All documents within `C:\quant\QUANT_RESEARCH_OS`. This index does not cover the source project, the Obsidian vault, or any runtime files.
 
 ## Rules
 

@@ -5,20 +5,20 @@ This is the first file every AI agent must read before working in the Quant Life
 ## Required Startup Order
 
 1. Read this file first.
-2. Read `C:\Users\POOHXYZ\Desktop\quant\shared_ai_bootstrap\SKILL.md`.
-3. Read `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`.
-4. Read `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`.
+2. Read `C:\quant\shared_ai_bootstrap\SKILL.md`.
+3. Read `C:\quant\obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`.
+4. Read `C:\quant\obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`.
 5. Read exactly one task-relevant skill only if the task requires it.
 
 Startup is capped at 4 files before task-skill selection. Do not exceed this limit without operator approval.
 
 ## Workspace Anchors
 
-- Workspace root: `C:\Users\POOHXYZ\Desktop\quant`
-- Source project: `C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1`
-- Future Obsidian vault: `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os`
-- Future Hermes worker: `C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker`
-- Future control layer: `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS`
+- Workspace root: `C:\quant`
+- Source project: `C:\quant\Polymarket-Adaptive-Quant-Engine-v.1`
+- Future Obsidian vault: `C:\quant\obsidian_quant_research_os`
+- Future Hermes worker: `C:\quant\hermes_research_worker`
+- Future control layer: `C:\quant\QUANT_RESEARCH_OS`
 
 ## Non-Negotiable Rules
 

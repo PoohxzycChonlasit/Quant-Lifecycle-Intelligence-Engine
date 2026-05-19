@@ -8,7 +8,7 @@ Hermes has no trading authority.
 
 ## Future Path
 
-`C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker`
+`C:\quant\hermes_research_worker`
 
 ## Required Reads
 

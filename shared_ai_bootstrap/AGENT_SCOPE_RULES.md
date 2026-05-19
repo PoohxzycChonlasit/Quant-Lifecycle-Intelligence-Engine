@@ -19,7 +19,7 @@ Agents must not:
 
 Source path:
 
-`C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1`
+`C:\quant\Polymarket-Adaptive-Quant-Engine-v.1`
 
 Protected boundaries include runtime code, strategy code, replay code, wallet handling, risk management, execution paths, generated runtime data, logs, and secrets.
 

@@ -156,6 +156,6 @@ Known failure modes and mitigations:
 
 ## Source Documents
 
-- `C:\Users\POOHXYZ\Desktop\quant\shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`
-- `C:\Users\POOHXYZ\Desktop\quant\PROJECT_DISCOVERY_REPORT.md`
-- `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`
+- `C:\quant\shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`
+- `C:\quant\PROJECT_DISCOVERY_REPORT.md`
+- `C:\quant\obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`

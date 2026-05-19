@@ -11,6 +11,7 @@ It does not call models, run Telegram, perform live trading, or scan the vault b
 """
 
 import argparse
+import datetime
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +49,16 @@ from hermes_operator_approval import run_operator_approval
 from hermes_replay_intake import run_replay_result_intake
 from hermes_skill_router import route_skill, run_skill_router_status
 from hermes_skill_audit import run_skill_usage_audit, run_startup_compliance
+from hermes_ollama import ollama_status
+from hermes_telegram import send_telegram_notification, telegram_chat_id_help, telegram_setup_status, telegram_status
+from hermes_startup_runtime import run_governed_startup
+from hermes_notifications import (
+    build_contradiction_advisory_message,
+    build_research_state_message,
+    build_stale_state_warning,
+    build_startup_summary_message,
+    build_task_frontier_message,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -710,6 +721,209 @@ def cmd_startup_compliance(update_compact: bool = True) -> dict:
     return summary
 
 
+def cmd_ollama_status(model_probe: bool = False) -> dict:
+    """Check local Ollama/Qwen connectivity without runtime authority."""
+    _section("OLLAMA-STATUS")
+    status = ollama_status(run_probe=model_probe)
+    probe = status.get("model_probe", {}) if isinstance(status.get("model_probe"), dict) else {}
+    print(f"  host              : {status['host']}")
+    print(f"  preferred_model   : {status['preferred_model']}")
+    print(f"  fallback_model    : {status['fallback_model']}")
+    print(f"  reachable         : {'Yes' if status['ollama_reachable'] else 'No'}")
+    print(f"  selected_model    : {status['model_selected'] or 'NONE'}")
+    print(f"  model_count       : {len(status['available_models'])}")
+    print(f"  probe_requested   : {'Yes' if model_probe else 'No'}")
+    print(f"  probe_ok          : {'Yes' if probe.get('ok') else 'No'}")
+    print(f"  probe_status      : {probe.get('status', 'NOT_REQUESTED')}")
+    print("  runtime_authority : No")
+    print("  replay_executed   : No")
+    return status
+
+
+def cmd_telegram_status(test: bool = False) -> dict:
+    """Check Telegram notification-only configuration without printing secrets."""
+    _section("TELEGRAM-STATUS")
+    status = telegram_status()
+    print(f"  enabled           : {'Yes' if status['enabled'] else 'No'}")
+    print(f"  configured        : {'Yes' if status['configured'] else 'No'}")
+    print(f"  mode              : {status['mode']}")
+    print(f"  bot_token         : {status['token']}")
+    print(f"  chat_id           : {status['chat_id']}")
+    print(f"  test_requested    : {'Yes' if test else 'No'}")
+    if test:
+        result = send_telegram_notification(
+            "Hermes governed startup notification test. Research-only; no runtime authority.",
+            dry_run=False,
+        )
+        status["test_result"] = result
+        print(f"  test_result       : {result['status']}")
+        print(f"  test_sent         : {'Yes' if result.get('notification_sent') else 'No'}")
+    print("  secrets_printed   : No")
+    print("  notification_only : Yes")
+    return status
+
+
+def cmd_telegram_setup() -> dict:
+    """Print operator-friendly Telegram setup guidance without secrets."""
+    _section("TELEGRAM-SETUP")
+    status = telegram_setup_status()
+    print(f"  status            : {status['status']}")
+    print(f"  enabled           : {'Yes' if status['enabled'] else 'No'}")
+    print(f"  configured        : {'Yes' if status['configured'] else 'No'}")
+    print(f"  bot_token         : {status['bot_token']}")
+    print(f"  chat_id           : {status['chat_id']}")
+    print("  secrets_printed   : No")
+    print("  mode              : notification-only")
+    print()
+    print("  setup_steps:")
+    for step in status["setup_steps"]:
+        print(f"    - {step}")
+    return status
+
+
+def cmd_telegram_chat_id_help() -> dict:
+    """Print safe chat-id retrieval guidance."""
+    _section("TELEGRAM-CHAT-ID-HELP")
+    help_text = telegram_chat_id_help()
+    for step in help_text["steps"]:
+        print(f"  - {step}")
+    print("  secrets_printed   : No")
+    print("  mode              : notification-only")
+    return help_text
+
+
+def cmd_governed_startup(
+    refresh_continuity: bool = False,
+    notify_telegram: bool = False,
+    model_probe: bool = False,
+) -> dict:
+    """Run governed startup checks and optional scoped refreshes."""
+    _section("GOVERNED-STARTUP")
+    summary = run_governed_startup(
+        refresh_dashboards=refresh_continuity,
+        notify=notify_telegram,
+        model_probe=model_probe,
+    )
+    runtime = summary["runtime_config"]
+    ollama = summary["ollama"]
+    telegram = summary["telegram"]
+    probe = ollama.get("model_probe", {}) if isinstance(ollama.get("model_probe"), dict) else {}
+    notification = summary.get("telegram_notification")
+    print(f"  canonical_root       : {canonical_paths()['ROOT']}")
+    print(f"  model                : {runtime['model']}")
+    print(f"  ollama_reachable     : {'Yes' if ollama['ollama_reachable'] else 'No'}")
+    print(f"  selected_model       : {ollama['model_selected'] or 'NONE'}")
+    print(f"  model_probe_ok       : {'Yes' if probe.get('ok') else 'No'}")
+    print(f"  telegram_enabled     : {'Yes' if telegram['enabled'] else 'No'}")
+    print(f"  telegram_configured  : {'Yes' if telegram['configured'] else 'No'}")
+    print(f"  compact_state_loaded : {'Yes' if summary['compact_state_loaded'] else 'No'}")
+    print(f"  refresh_continuity   : {'Yes' if refresh_continuity else 'No'}")
+    print(f"  refreshed_outputs    : {', '.join(summary['refreshed']) or 'None'}")
+    print(f"  notify_telegram      : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status  : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print("  research_only        : Yes")
+    print("  runtime_writes       : No")
+    print("  replay_executed      : No")
+    print("  autonomous_trading   : No")
+    print("  autonomous_vault_rw  : No")
+    return summary
+
+
+def _summary_message(kind: str) -> str:
+    if kind == "startup":
+        startup = run_governed_startup(refresh_dashboards=False, notify=False, model_probe=True)
+        return build_startup_summary_message(startup)
+    if kind == "research-state":
+        return build_research_state_message(run_research_state(write_outputs=False))
+    if kind == "task-frontier":
+        return build_task_frontier_message(run_task_queue(write_outputs=False))
+    if kind == "stale-state":
+        return str(build_stale_state_warning()["message"])
+    if kind == "contradiction":
+        return build_contradiction_advisory_message()
+    raise ValueError(f"Unsupported summary kind: {kind}")
+
+
+def cmd_notify_summary(kind: str) -> dict:
+    """Send a governed Telegram summary when configured; otherwise report safely."""
+    _section("NOTIFY-SUMMARY")
+    message = _summary_message(kind)
+    result = send_telegram_notification(message)
+    print(f"  summary_kind      : {kind}")
+    print(f"  notification      : {result['status']}")
+    print(f"  notification_sent : {'Yes' if result.get('notification_sent') else 'No'}")
+    print("  secrets_printed   : No")
+    print("  runtime_authority : No")
+    print("  replay_executed   : No")
+    return {"kind": kind, "notification": result}
+
+
+def cmd_startup_report(model_probe: bool = True) -> dict:
+    """Write a local governed startup report under Hermes outputs."""
+    _section("STARTUP-REPORT")
+    summary = run_governed_startup(refresh_dashboards=False, notify=False, model_probe=model_probe)
+    report_dir = HERMES / "outputs" / "startup_reports"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    report_path = report_dir / f"hermes_startup_report_{timestamp}.md"
+    message = build_startup_summary_message(summary)
+    lines = [
+        "# Hermes Governed Startup Report",
+        "",
+        "## Summary",
+        "",
+        "```text",
+        message,
+        "```",
+        "",
+        "## Safety",
+        "",
+        "- Runtime behavior changed: No",
+        "- Live behavior changed: No",
+        "- Trading runtime modified: No",
+        "- Replay logic modified: No",
+        "- Runtime repo modified: No",
+        "- Autonomous trading enabled: No",
+        "- Autonomous vault rewriting enabled: No",
+        "- Autonomous replay execution enabled: No",
+        "- Secrets exposed: No",
+    ]
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+    print(f"  report_path       : {report_path}")
+    print("  secrets_printed   : No")
+    print("  runtime_authority : No")
+    return {"report_path": str(report_path), "summary": summary}
+
+
+def cmd_daily_startup(
+    refresh_continuity: bool = False,
+    notify_telegram: bool = False,
+    write_report: bool = False,
+) -> dict:
+    """Run the safe daily governed startup workflow."""
+    _section("DAILY-STARTUP")
+    summary = run_governed_startup(
+        refresh_dashboards=refresh_continuity,
+        notify=notify_telegram,
+        model_probe=True,
+    )
+    print(f"  canonical_root       : {canonical_paths()['ROOT']}")
+    print(f"  ollama_reachable     : {'Yes' if summary['ollama']['ollama_reachable'] else 'No'}")
+    print(f"  selected_model       : {summary['ollama']['model_selected'] or 'NONE'}")
+    print(f"  compact_state_loaded : {'Yes' if summary['compact_state_loaded'] else 'No'}")
+    print(f"  refresh_continuity   : {'Yes' if refresh_continuity else 'No'}")
+    print(f"  refreshed_outputs    : {', '.join(summary['refreshed']) or 'None'}")
+    print(f"  notify_telegram      : {'Yes' if notify_telegram else 'No'}")
+    notification = summary.get("telegram_notification")
+    print(f"  notification_status  : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print("  runtime_authority    : No")
+    print("  replay_executed      : No")
+    report = None
+    if write_report:
+        report = cmd_startup_report(model_probe=False)
+    return {"startup": summary, "report": report}
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -863,6 +1077,77 @@ def main() -> None:
         action="store_true",
         help="Write startup compliance report for AI workflow discipline.",
     )
+    parser.add_argument(
+        "--ollama-status",
+        action="store_true",
+        help="Check local Ollama/Qwen connectivity. Optional model probe with --model-probe.",
+    )
+    parser.add_argument(
+        "--model-probe",
+        action="store_true",
+        help="When used with Ollama/governed startup commands, run one tiny local model probe.",
+    )
+    parser.add_argument(
+        "--telegram-status",
+        action="store_true",
+        help="Check Telegram notification-only configuration without exposing secrets.",
+    )
+    parser.add_argument(
+        "--telegram-setup",
+        action="store_true",
+        help="Print safe Telegram setup guidance. Does not expose secrets.",
+    )
+    parser.add_argument(
+        "--telegram-chat-id-help",
+        action="store_true",
+        help="Print safe chat-id retrieval guidance. Does not expose token values.",
+    )
+    parser.add_argument(
+        "--test-telegram",
+        action="store_true",
+        help="Send a Telegram test notification only if env config is enabled and complete.",
+    )
+    parser.add_argument(
+        "--daily-startup",
+        action="store_true",
+        help="Run the daily governed startup sequence. No runtime or replay authority.",
+    )
+    parser.add_argument(
+        "--notify-summary",
+        action="store_true",
+        help="Send a governed Telegram summary if Telegram is configured.",
+    )
+    parser.add_argument(
+        "--summary-kind",
+        choices=["startup", "research-state", "task-frontier", "stale-state", "contradiction"],
+        default="startup",
+        help="Summary kind for --notify-summary.",
+    )
+    parser.add_argument(
+        "--startup-report",
+        action="store_true",
+        help="Write a local governed startup report under Hermes outputs.",
+    )
+    parser.add_argument(
+        "--governed-startup",
+        action="store_true",
+        help="Run governed Hermes startup checks. No runtime or replay authority.",
+    )
+    parser.add_argument(
+        "--refresh-continuity",
+        action="store_true",
+        help="With --governed-startup or --daily-startup, refresh scoped research-state/task-queue/skill dashboards.",
+    )
+    parser.add_argument(
+        "--notify-telegram",
+        action="store_true",
+        help="With --governed-startup or --daily-startup, send notification-only startup summary if configured.",
+    )
+    parser.add_argument(
+        "--write-startup-report",
+        action="store_true",
+        help="With --daily-startup, also write a local startup report.",
+    )
 
     args = parser.parse_args()
 
@@ -894,6 +1179,15 @@ def main() -> None:
         args.skill_router_status,
         args.skill_audit,
         args.startup_compliance,
+        args.ollama_status,
+        args.telegram_status,
+        args.telegram_setup,
+        args.telegram_chat_id_help,
+        args.test_telegram,
+        args.governed_startup,
+        args.daily_startup,
+        args.notify_summary,
+        args.startup_report,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -978,6 +1272,41 @@ def main() -> None:
 
     if args.startup_compliance:
         cmd_startup_compliance(update_compact=True)
+
+    if args.ollama_status:
+        cmd_ollama_status(model_probe=args.model_probe)
+
+    if args.telegram_status:
+        cmd_telegram_status(test=False)
+
+    if args.telegram_setup:
+        cmd_telegram_setup()
+
+    if args.telegram_chat_id_help:
+        cmd_telegram_chat_id_help()
+
+    if args.test_telegram:
+        cmd_telegram_status(test=True)
+
+    if args.governed_startup:
+        cmd_governed_startup(
+            refresh_continuity=args.refresh_continuity,
+            notify_telegram=args.notify_telegram,
+            model_probe=args.model_probe,
+        )
+
+    if args.daily_startup:
+        cmd_daily_startup(
+            refresh_continuity=args.refresh_continuity,
+            notify_telegram=args.notify_telegram,
+            write_report=args.write_startup_report,
+        )
+
+    if args.notify_summary:
+        cmd_notify_summary(kind=args.summary_kind)
+
+    if args.startup_report:
+        cmd_startup_report(model_probe=args.model_probe)
 
 
 if __name__ == "__main__":

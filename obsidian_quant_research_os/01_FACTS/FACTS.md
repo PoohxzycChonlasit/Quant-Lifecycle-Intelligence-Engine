@@ -30,7 +30,7 @@ High for facts directly copied from discovery and startup discipline. All other 
 
 ## Supported Facts
 
-- The source project path is `C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1`.
+- The source project path is `C:\quant\Polymarket-Adaptive-Quant-Engine-v.1`.
 - The discovery report identifies paper mode as the safe default.
 - The discovery report marks live readiness as `NEEDS_EVIDENCE`.
 - The discovery report identifies `.env` as sensitive and not read.

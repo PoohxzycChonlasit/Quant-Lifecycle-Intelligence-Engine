@@ -11,7 +11,7 @@
 - related_entity: NEEDS_ENTITY_REVIEW
 - command_confidence: MEDIUM_REVIEW_COMMAND_ONLY
 - review_status: REVIEW_REQUIRED
-- candidate_command: `cd "C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1" ; python "tools\replay_analyzer.py" --help`
+- candidate_command: `cd "C:\quant\Polymarket-Adaptive-Quant-Engine-v.1" ; python "tools\replay_analyzer.py" --help`
 - expected_output: Help/usage text only; after review, operator may approve a separate evidence-producing output under runtime/reports or docs/research for WS-009.
 
 ## Evidence / Source

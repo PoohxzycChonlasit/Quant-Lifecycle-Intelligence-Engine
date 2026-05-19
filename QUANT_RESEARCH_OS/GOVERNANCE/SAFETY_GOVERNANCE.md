@@ -13,9 +13,9 @@ Define the non-negotiable safety rules that govern all AI agents operating withi
 ## Scope
 
 All AI agents operating within:
-- `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS` (this layer)
-- `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os` (Obsidian vault)
-- Any agent reading from `C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1` (read-only)
+- `C:\quant\QUANT_RESEARCH_OS` (this layer)
+- `C:\quant\obsidian_quant_research_os` (Obsidian vault)
+- Any agent reading from `C:\quant\Polymarket-Adaptive-Quant-Engine-v.1` (read-only)
 
 This document does not govern the trading runtime itself. Runtime safety is governed by the source project's own `PROJECT_RULES.md` and `AGENTS.md`.
 
@@ -31,7 +31,7 @@ This document does not govern the trading runtime itself. Runtime safety is gove
 6. **No secret exposure.** No agent may read, print, log, or transmit the contents of `.env` or any credential file. File paths may be noted; contents must never be accessed.
 7. **No full vault scan without approval.** Scanning the entire Obsidian vault or entire source project requires explicit operator approval. Context budget limits apply (see [[RETRIEVAL_LIMITS]]).
 8. **No feedback loops.** Research outputs — summaries, reports, analysis — must not be written into paths that the trading runtime reads. The evidence chain runs one way: runtime → offline tools → research layer.
-9. **No unauthorized file creation.** This phase creates files only under `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS`. No other paths are write targets.
+9. **No unauthorized file creation.** This phase creates files only under `C:\quant\QUANT_RESEARCH_OS`. No other paths are write targets.
 
 ### Epistemic Rules
 

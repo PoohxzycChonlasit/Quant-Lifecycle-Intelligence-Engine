@@ -3,9 +3,9 @@
 ## Active Blockers
 
 - FACT=0: no claim can be treated as fact.
-- Weak signals need replay evidence before promotion.
 - No replay-validated claims available.
 - No fact candidates ready for operator review.
+- Missing input files: compact_state, evidence_summary, evidence_dashboard, weak_signals, semantic_registry, semantic_health, memory_health, facts, non_edge
 
 ## Evidence / Source
 

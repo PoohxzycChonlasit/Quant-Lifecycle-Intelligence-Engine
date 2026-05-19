@@ -11,7 +11,7 @@ Python 3.11.9
 
 ## Venv Path
 ```
-C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker.venv
+C:\quant\hermes_research_worker.venv
 ```
 Status: **CREATED**
 
@@ -99,12 +99,12 @@ python hermes_worker.py --dry-run --update-compact-state
 Output:
 ```
 [hermes_compact_state] Compact state updated:
-  C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md
+  C:\quant\obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md
 ```
 Result: **PASS** — compact state written via Hermes CLI only
 
 ## .gitignore Update
-Added `hermes_research_worker.venv/` to `C:\Users\POOHXYZ\Desktop\quant\.gitignore`.
+Added `hermes_research_worker.venv/` to `C:\quant\.gitignore`.
 All required ignores confirmed present:
 - `hermes_research_worker.venv/` — added this run
 - `**pycache**/` — pre-existing

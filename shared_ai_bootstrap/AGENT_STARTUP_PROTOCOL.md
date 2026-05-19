@@ -6,7 +6,7 @@ This protocol keeps AI agents from fragmenting context, over-reading the workspa
 
 ## Startup Sequence
 
-1. Confirm the working directory is under `C:\Users\POOHXYZ\Desktop\quant`.
+1. Confirm the working directory is under `C:\quant`.
 2. Read `shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`.
 3. Read `shared_ai_bootstrap\SKILL.md`.
 4. Read `obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`.

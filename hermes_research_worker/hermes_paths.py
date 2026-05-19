@@ -11,12 +11,12 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 # Workspace root
 # ---------------------------------------------------------------------------
-ROOT = Path(r"C:\Users\POOHXYZ\Desktop\quant")
+ROOT = Path(r"C:\quant\Quant-Lifecycle-Intelligence-Engine")
 
 # ---------------------------------------------------------------------------
 # Canonical project paths
 # ---------------------------------------------------------------------------
-SOURCE_PROJECT   = ROOT / "Polymarket-Adaptive-Quant-Engine-v.1"
+SOURCE_PROJECT   = Path(r"C:\quant\Polymarket-Adaptive-Quant-Engine-v.1")
 OBSIDIAN_VAULT   = ROOT / "obsidian_quant_research_os"
 QUANT_RESEARCH_OS = ROOT / "QUANT_RESEARCH_OS"
 BOOTSTRAP        = ROOT / "shared_ai_bootstrap"

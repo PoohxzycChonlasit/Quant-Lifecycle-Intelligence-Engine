@@ -31,7 +31,7 @@ Use this immediately after `START_HERE_FOR_ALL_AGENTS.md` and before research, a
 
 ## Workflow
 
-1. Confirm the workspace root is `C:\Users\POOHXYZ\Desktop\quant`.
+1. Confirm the workspace root is `C:\quant`.
 2. Read the four startup files only.
 3. Classify the task type.
 4. Select exactly one primary task skill.

@@ -11,14 +11,10 @@
             "id": "f38f0b89d1d8377b",
             "type": "leaf",
             "state": {
-              "type": "markdown",
-              "state": {
-                "file": "01_FACTS/FACTS.md",
-                "mode": "source",
-                "source": false
-              },
-              "icon": "lucide-file",
-              "title": "FACTS"
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Graph view"
             }
           }
         ]
@@ -185,6 +181,12 @@
   },
   "active": "f38f0b89d1d8377b",
   "lastOpenFiles": [
+    "00_DAILY/2026-05-19.md",
+    "00_DAILY",
+    "13_SKILLS/SKILLS_INDEX.md",
+    "90_MASTER_INDEX/MASTER_QUANT_OS_INDEX.md",
+    "90_MASTER_INDEX/MODELS.md",
+    "01_FACTS/FACTS.md",
     "09_OPERATOR/AI_WORKFLOW_COMPLIANCE.md",
     "13_SKILLS/STARTUP_COMPLIANCE_REPORT.md",
     "13_SKILLS/SKILL_USAGE_AUDIT.md",
@@ -206,11 +208,6 @@
     "13_SKILLS/SKILL.md",
     "09_OPERATOR/REPLAY_RESULT_REVIEW_QUEUE.md",
     "04_REPLAY/REPLAY_EVIDENCE_CLASSIFICATION.md",
-    "04_REPLAY/REPLAY_RESULT_INDEX.md",
-    "04_REPLAY/REPLAY_RESULT_INTAKE.md",
-    "04_REPLAY/manual_results",
-    "09_OPERATOR/APPROVAL_MARKER_GUIDE.md",
-    "09_OPERATOR/OPERATOR_APPROVAL_STATUS.md",
-    "09_OPERATOR/REPLAY_PLAN_RISK_REVIEW.md"
+    "04_REPLAY/manual_results"
   ]
 }

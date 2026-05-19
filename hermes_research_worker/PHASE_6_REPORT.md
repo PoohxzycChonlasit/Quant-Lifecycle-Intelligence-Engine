@@ -8,8 +8,8 @@ Record Phase 6 implementation of the Hermes knowledge and memory layer.
 
 Allowed write targets:
 
-- `C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker`
-- `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os`
+- `C:\quant\hermes_research_worker`
+- `C:\quant\obsidian_quant_research_os`
 
 No trading runtime, replay, wallet, risk, strategy, execution, Telegram, dashboard, autonomous loop, or automatic model call was added.
 

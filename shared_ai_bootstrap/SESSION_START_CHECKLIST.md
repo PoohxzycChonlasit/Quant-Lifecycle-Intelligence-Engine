@@ -4,7 +4,7 @@ Use this checklist at the beginning of every AI-assisted work session.
 
 ## Required Checks
 
-- [ ] Working directory is under `C:\Users\POOHXYZ\Desktop\quant`.
+- [ ] Working directory is under `C:\quant`.
 - [ ] `START_HERE_FOR_ALL_AGENTS.md` was read first.
 - [ ] `PROJECT_DISCOVERY_REPORT.md` was read second.
 - [ ] Startup context stayed at or below 3 files.

@@ -6,11 +6,11 @@ AI Startup Discipline Layer
 
 ## Workspace Root
 
-`C:\Users\POOHXYZ\Desktop\quant`
+`C:\quant`
 
 ## Allowed Write Target
 
-`C:\Users\POOHXYZ\Desktop\quant\shared_ai_bootstrap`
+`C:\quant\shared_ai_bootstrap`
 
 ## Files Created
 
@@ -43,10 +43,10 @@ AI Startup Discipline Layer
 
 ## Reference Paths
 
-- Source project: `C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1`
-- Future Obsidian vault: `C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os`
-- Future Hermes worker: `C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker`
-- Future QUANT_RESEARCH_OS: `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS`
+- Source project: `C:\quant\Polymarket-Adaptive-Quant-Engine-v.1`
+- Future Obsidian vault: `C:\quant\obsidian_quant_research_os`
+- Future Hermes worker: `C:\quant\hermes_research_worker`
+- Future QUANT_RESEARCH_OS: `C:\quant\QUANT_RESEARCH_OS`
 
 ## Safety Confirmation
 

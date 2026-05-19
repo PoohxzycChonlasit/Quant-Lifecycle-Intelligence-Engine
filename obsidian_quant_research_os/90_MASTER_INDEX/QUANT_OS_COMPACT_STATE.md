@@ -33,7 +33,7 @@ Medium for structural facts discovered in Phase 0. Low for any future operationa
 
 ## Current State
 
-- The source project exists at `C:\Users\POOHXYZ\Desktop\quant\Polymarket-Adaptive-Quant-Engine-v.1`.
+- The source project exists at `C:\quant\Polymarket-Adaptive-Quant-Engine-v.1`.
 - Phase 0 discovery identified runtime boundaries, replay components, lifecycle components, and observability/logging components.
 - The vault is research-only and has no runtime authority.
 - The AI startup discipline requires bounded reading and explicit operator approval for deep research.
@@ -110,7 +110,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Caution**: 0
 - **Missing**: 0
 - **Broad vault scan**: No
-- **Report**: C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\00_DASHBOARD\MEMORY_HEALTH.md
+- **Report**: C:\quant\obsidian_quant_research_os\00_DASHBOARD\MEMORY_HEALTH.md
 
 ## Semantic Linking Summary
 
@@ -139,7 +139,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Research State Summary
 
-- **Timestamp**: 2026-05-18 22:16:28
+- **Timestamp**: 2026-05-19 16:26:37
 - **phase**: weak-signal replay collection
 - **maturity_score**: 15
 - **fact_count**: 0
@@ -151,7 +151,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Task Queue Summary
 
-- **Timestamp**: 2026-05-18 22:26:00
+- **Timestamp**: 2026-05-19 15:50:27
 - **total_tasks**: 19
 - **ready_tasks**: 14
 - **blocked_tasks**: 3
@@ -229,7 +229,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Skill Router Summary
 
-- **Timestamp**: 2026-05-18 23:34:00
+- **Timestamp**: 2026-05-19 10:32:07
 - **total_skills**: 7
 - **routing_rules**: 7
 - **default_skill**: TASK_QUEUE_SKILL.md
@@ -242,7 +242,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Skill Audit Summary
 
-- **Timestamp**: 2026-05-18 23:44:52
+- **Timestamp**: 2026-05-19 15:25:05
 - **skills_checked**: 12
 - **skills_ok**: 12
 - **cautions**: 0

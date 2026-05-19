@@ -3,7 +3,7 @@
 **Phase**: 4
 **Date**: 2026-05-18
 **Author**: Claude Code (Phase 4 scaffold, no source modifications made)
-**Target directory**: `C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker`
+**Target directory**: `C:\quant\hermes_research_worker`
 
 ---
 
@@ -51,10 +51,10 @@
 ## Write Boundary Verification
 
 All 12 files are located under:
-`C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker\`
+`C:\quant\hermes_research_worker\`
 
 The only external file Hermes is permitted to update at runtime is:
-`C:\Users\POOHXYZ\Desktop\quant\obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`
+`C:\quant\obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`
 — and only when `--update-compact-state` is explicitly passed on the CLI.
 
 ---

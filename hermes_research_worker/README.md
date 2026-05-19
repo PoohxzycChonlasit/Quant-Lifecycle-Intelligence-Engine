@@ -23,7 +23,7 @@ In this scaffold phase it can:
 ## Quick Start
 
 ```
-cd C:\Users\POOHXYZ\Desktop\quant\hermes_research_worker
+cd C:\quant\hermes_research_worker
 python hermes_worker.py --dry-run
 python hermes_worker.py --check-paths
 python hermes_worker.py --dry-run --update-compact-state

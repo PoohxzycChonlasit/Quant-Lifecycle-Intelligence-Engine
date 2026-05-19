@@ -3,7 +3,7 @@
 **Phase:** 3 — QUANT_RESEARCH_OS Governance Layer
 **Created:** 2026-05-18
 **Author:** Claude Code (Phase 3 governance authoring, no source modifications made)
-**Write Target:** `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS` only
+**Write Target:** `C:\quant\QUANT_RESEARCH_OS` only
 
 ---
 
@@ -13,7 +13,7 @@ Record all files created in Phase 3, confirm safety constraints were honored, an
 
 ## Scope
 
-Phase 3 created the governance, doctrine, cognition, and AI runtime rule layer at `C:\Users\POOHXYZ\Desktop\quant\QUANT_RESEARCH_OS`. No other paths were modified.
+Phase 3 created the governance, doctrine, cognition, and AI runtime rule layer at `C:\quant\QUANT_RESEARCH_OS`. No other paths were modified.
 
 ## Files Created
 

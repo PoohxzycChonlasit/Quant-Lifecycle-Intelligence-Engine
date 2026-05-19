@@ -2,12 +2,12 @@
 
 ## Operator View
 
-- startup_compliance_status: COMPLIANT
+- startup_compliance_status: NEEDS_REVIEW
 - skills_checked: 12
-- skills_ok: 12
+- skills_ok: 0
 - cautions: 0
-- missing: 0
-- next_audit_action: Continue using deterministic skill routing before task-specific work.
+- missing: 12
+- next_audit_action: Review missing/caution items before assigning new AI workflow tasks.
 
 ## Interpretation
 
@@ -24,4 +24,4 @@ A compliant status means the documented startup and skill routing layer is prese
 
 ## Next Action
 
-Continue using deterministic skill routing before task-specific work.
+Review missing/caution items before assigning new AI workflow tasks.

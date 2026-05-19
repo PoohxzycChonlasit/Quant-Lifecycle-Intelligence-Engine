@@ -2,22 +2,22 @@
 
 ## Startup Compliance Checks
 
-- Required startup files exist: Yes
-- Bootstrap SKILL.md exists: Yes
-- Obsidian SKILL.md exists: Yes
-- Skill router status exists: Yes
-- Skill routing table exists: Yes
-- Compact state includes Skill Router Summary: Yes
+- Required startup files exist: No
+- Bootstrap SKILL.md exists: No
+- Obsidian SKILL.md exists: No
+- Skill router status exists: No
+- Skill routing table exists: No
+- Compact state includes Skill Router Summary: No
 - Startup protocol references SKILL.md: Yes
 - Default fallback is TASK_QUEUE_SKILL.md: Yes
-- Compliance status: COMPLIANT
+- Compliance status: NEEDS_REVIEW
 
 ## Required Startup Files
 
-- `shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`: OK
-- `shared_ai_bootstrap\SKILL.md`: OK
-- `obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`: OK
-- `obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`: OK
+- `shared_ai_bootstrap\START_HERE_FOR_ALL_AGENTS.md`: MISSING
+- `shared_ai_bootstrap\SKILL.md`: MISSING
+- `obsidian_quant_research_os\90_MASTER_INDEX\QUANT_OS_COMPACT_STATE.md`: MISSING
+- `obsidian_quant_research_os\90_MASTER_INDEX\MASTER_QUANT_OS_INDEX.md`: MISSING
 
 ## Safety Confirmation
 
@@ -30,4 +30,4 @@
 
 ## Next Action
 
-Continue using deterministic skill routing before task-specific work.
+Review missing/caution items before assigning new AI workflow tasks.
