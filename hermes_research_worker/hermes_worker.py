@@ -59,6 +59,14 @@ from hermes_notifications import (
     build_startup_summary_message,
     build_task_frontier_message,
 )
+from hermes_background_runtime import (
+    request_stop,
+    run_background_loop,
+    runtime_status,
+)
+from hermes_dashboard import run_dashboard
+from hermes_web_dashboard import run_web_dashboard, DEFAULT_PORT as WEB_DEFAULT_PORT
+from hermes_live_runtime import run_live_runtime, PROFILES as LIVE_PROFILES
 
 
 # ---------------------------------------------------------------------------
@@ -829,6 +837,97 @@ def cmd_governed_startup(
     return summary
 
 
+def cmd_live(
+    profile: str = "full",
+    telegram: bool = False,
+    headless: bool = False,
+    dashboard_only: bool = False,
+    web_port: int = WEB_DEFAULT_PORT,
+    open_browser: bool = False,
+) -> None:
+    """Start the unified Hermes live runtime stack (single command)."""
+    _section("HERMES LIVE RUNTIME")
+    print("  Unified governed runtime: loop + dashboard + web + supervisor.")
+    print("  Research-only. No trading. No replay. No vault mutation.")
+    print()
+    run_live_runtime(
+        profile_name=profile,
+        telegram=telegram,
+        dashboard_only=dashboard_only,
+        headless=headless,
+        web_port=web_port,
+        open_browser=open_browser,
+    )
+
+
+def cmd_dashboard() -> None:
+    """Start the real-time rich terminal dashboard. Read-only observability."""
+    _section("LIVE DASHBOARD — Hermes Runtime Observability")
+    print("  Observability-only — no writes, no runtime authority.")
+    print("  Press Ctrl+C to exit dashboard (background loop continues).")
+    print()
+    run_dashboard()
+
+
+def cmd_web_dashboard(port: int = WEB_DEFAULT_PORT) -> None:
+    """Start the localhost-only read-only web dashboard."""
+    _section("WEB DASHBOARD — Hermes Runtime Observability")
+    print(f"  Binding to 127.0.0.1:{port} ONLY — no external access.")
+    print("  Read-only. No runtime authority. No writes.")
+    print()
+    run_web_dashboard(port=port)
+
+
+def cmd_background_runtime(telegram: bool = False) -> None:
+    """Start the governed bounded background runtime loop (blocking)."""
+    _section("BACKGROUND-RUNTIME")
+    print("  Starting governed background runtime loop.")
+    print("  To stop: create runtime/HERMES_STOP or run --stop-runtime.")
+    print("  Safety: research-only, no trading, no replay, no vault mutation.")
+    print()
+    run_background_loop(telegram_enabled=telegram)
+    print()
+    print("  Background runtime loop exited cleanly.")
+
+
+def cmd_runtime_status() -> dict:
+    """Print current background runtime state. Read-only, no side effects."""
+    _section("RUNTIME-STATUS")
+    status = runtime_status()
+    print(f"  loop_status              : {status['loop_status']}")
+    print(f"  start_time               : {status['start_time'] or 'not started'}")
+    print(f"  last_heartbeat           : {status['last_heartbeat'] or 'never'}")
+    print(f"  last_continuity_refresh  : {status['last_continuity_refresh'] or 'never'}")
+    print(f"  last_stale_check         : {status['last_stale_check'] or 'never'}")
+    print(f"  last_ollama_check        : {status['last_ollama_check'] or 'never'}")
+    print(f"  last_telegram_summary    : {status['last_telegram_summary'] or 'never'}")
+    print(f"  iteration_count          : {status['iteration_count']}")
+    print(f"  stop_requested           : {'Yes' if status['stop_requested'] else 'No'}")
+    print(f"  ollama_reachable         : {status['ollama_reachable']}")
+    print(f"  ollama_model             : {status['ollama_model'] or 'NONE'}")
+    print(f"  state_file               : {status['state_file']}")
+    print(f"  stop_file                : {status['stop_file']}")
+    print("  research_only            : Yes")
+    print("  autonomous_trading       : No")
+    print("  runtime_repo_modified    : No")
+    if status["recent_events"]:
+        print()
+        print("  recent_events:")
+        for evt in status["recent_events"]:
+            print(f"    {evt}")
+    return status
+
+
+def cmd_stop_runtime() -> dict:
+    """Request graceful shutdown of the background runtime loop."""
+    _section("STOP-RUNTIME")
+    request_stop()
+    print("  HERMES_STOP file written.")
+    print("  Background loop will exit within one tick interval (~30s).")
+    print("  Run --runtime-status to confirm loop_status=stopped.")
+    return {"stop_requested": True}
+
+
 def _summary_message(kind: str) -> str:
     if kind == "startup":
         startup = run_governed_startup(refresh_dashboards=False, notify=False, model_probe=True)
@@ -1148,6 +1247,93 @@ def main() -> None:
         action="store_true",
         help="With --daily-startup, also write a local startup report.",
     )
+    parser.add_argument(
+        "--background-runtime",
+        action="store_true",
+        help=(
+            "Start the governed bounded background runtime loop (blocking). "
+            "Research-only: no trading, no replay, no vault mutation. "
+            "Stop with --stop-runtime or by creating runtime/HERMES_STOP."
+        ),
+    )
+    parser.add_argument(
+        "--runtime-status",
+        action="store_true",
+        help="Print current background runtime loop state. Read-only.",
+    )
+    parser.add_argument(
+        "--stop-runtime",
+        action="store_true",
+        help="Request graceful shutdown of the background runtime loop.",
+    )
+    parser.add_argument(
+        "--runtime-telegram",
+        action="store_true",
+        help="With --background-runtime, enable optional Telegram summaries every 30 min.",
+    )
+    parser.add_argument(
+        "--dashboard",
+        action="store_true",
+        help="Start the real-time rich terminal dashboard. Observability-only, read-only.",
+    )
+    parser.add_argument(
+        "--runtime-ui",
+        action="store_true",
+        help="Alias for --dashboard.",
+    )
+    parser.add_argument(
+        "--dashboard-web",
+        action="store_true",
+        help="Start the localhost-only read-only web dashboard on port 8484.",
+    )
+    parser.add_argument(
+        "--web-port",
+        type=int,
+        default=WEB_DEFAULT_PORT,
+        metavar="PORT",
+        help=f"Port for --dashboard-web / --live. Default: {WEB_DEFAULT_PORT}. Binds to 127.0.0.1 ONLY.",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help=(
+            "Start the unified Hermes live runtime (SINGLE COMMAND). "
+            "Launches runtime loop + terminal dashboard + web dashboard + supervisor. "
+            "Research-only. No trading. No replay. Press Ctrl+C to stop all."
+        ),
+    )
+    parser.add_argument(
+        "--live-profile",
+        choices=list(LIVE_PROFILES.keys()),
+        default="full",
+        metavar="PROFILE",
+        help=(
+            "Runtime profile for --live. "
+            "Choices: " + ", ".join(
+                f"{k} ({v['description']})" for k, v in LIVE_PROFILES.items()
+            ) + ". Default: full."
+        ),
+    )
+    parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="With --live, run without terminal dashboard UI (web dashboard only).",
+    )
+    parser.add_argument(
+        "--dashboard-only",
+        action="store_true",
+        help="With --live, run terminal dashboard only (no web dashboard).",
+    )
+    parser.add_argument(
+        "--telegram",
+        action="store_true",
+        help="With --live or --background-runtime, enable Telegram notifications.",
+    )
+    parser.add_argument(
+        "--open-browser",
+        action="store_true",
+        help="With --live, auto-open the web dashboard in the default browser.",
+    )
 
     args = parser.parse_args()
 
@@ -1188,6 +1374,13 @@ def main() -> None:
         args.daily_startup,
         args.notify_summary,
         args.startup_report,
+        args.background_runtime,
+        args.runtime_status,
+        args.stop_runtime,
+        args.dashboard,
+        args.runtime_ui,
+        args.dashboard_web,
+        args.live,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -1307,6 +1500,31 @@ def main() -> None:
 
     if args.startup_report:
         cmd_startup_report(model_probe=args.model_probe)
+
+    if args.background_runtime:
+        cmd_background_runtime(telegram=args.runtime_telegram)
+
+    if args.runtime_status:
+        cmd_runtime_status()
+
+    if args.stop_runtime:
+        cmd_stop_runtime()
+
+    if args.dashboard or args.runtime_ui:
+        cmd_dashboard()
+
+    if args.dashboard_web:
+        cmd_web_dashboard(port=args.web_port)
+
+    if args.live:
+        cmd_live(
+            profile=args.live_profile,
+            telegram=args.telegram,
+            headless=args.headless,
+            dashboard_only=args.dashboard_only,
+            web_port=args.web_port,
+            open_browser=args.open_browser,
+        )
 
 
 if __name__ == "__main__":

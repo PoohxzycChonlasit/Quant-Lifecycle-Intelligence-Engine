@@ -2,19 +2,19 @@
 
 ## Research Maturity Score
 
-- Score: 0/100
+- Score: 15/100
 
 ## Scoring Inputs
 
 - fact_count: 0
 - fact_candidate_count: 0
 - replay_validated_count: 0
-- weak_signal_count: 0
+- weak_signal_count: 13
 - orphan_count: 0
-- missing_input_count: 9
+- missing_input_count: 0
 - contradiction_count: 0
 - oos_needed_count: 0
-- evidence_coverage: 0.0
+- evidence_coverage: 0.9286
 
 ## Interpretation
 

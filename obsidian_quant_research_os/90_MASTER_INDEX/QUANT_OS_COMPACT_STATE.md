@@ -139,7 +139,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Research State Summary
 
-- **Timestamp**: 2026-05-19 16:26:37
+- **Timestamp**: 2026-05-19 19:24:55
 - **phase**: weak-signal replay collection
 - **maturity_score**: 15
 - **fact_count**: 0
@@ -151,7 +151,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Task Queue Summary
 
-- **Timestamp**: 2026-05-19 15:50:27
+- **Timestamp**: 2026-05-19 19:24:55
 - **total_tasks**: 19
 - **ready_tasks**: 14
 - **blocked_tasks**: 3
@@ -252,3 +252,50 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Broad vault scan**: No
 - **Runtime behavior changed**: No
 - **Model called**: No
+
+## Phase 25A Knowledge Consolidation Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 25A — Hermes and research knowledge consolidation
+- **new_vault_notes**: 10
+- **vault_notes_updated**: 4
+- **new_vault_folders**: 3 (`12_CONTRADICTIONS`, plus `05_LIFECYCLE`, `06_MICROSTRUCTURE`, `07_MARKET_MEMORY`, `10_REPORTS` created during consolidation)
+- **facts_promoted**: 0
+- **fact_candidates_flagged**: 1 (Hermes research-state preservation — pending operator approval)
+- **hermes_runtime_status**: All phases operational (Phase 4–24G)
+- **telegram_status**: READY (chat ID verified 2026-05-19)
+- **key_research_finding**: EV blindness — 892/961 candidates have no EV fields; replay corpus cannot test EV hypotheses until serialization fixed
+- **replay_corpus**: 44 results — 9 SUPPORTS, 12 CONTRADICTS, 16 INCONCLUSIVE, 7 NEEDS_REVIEW
+- **dominant_no_entry_cause**: `cutoff/time_unsafe` (2026-05-15 scoped run)
+- **Runtime behavior changed**: No
+- **FACTS.md modified**: No
+- **Source project touched**: No
+- **Model called**: No
+
+## Phase 26 Quant Cognition Infrastructure Expansion Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 26 - Active Quant Cognition Infrastructure Expansion
+- **new_vault_notes**: 28
+- **vault_notes_updated**: 2 (`MASTER_QUANT_OS_INDEX.md`, `QUANT_OS_COMPACT_STATE.md`)
+- **new_cognition_folders**: 7
+- **frontier_system**: Created `05_ACTIVE_FRONTIERS` with EV blindness, lifecycle timing, observability, continuity gaps, and contradiction pressure frontiers
+- **proposal_system**: Created `06_PROPOSALS` with governed proposal template and replay/contradiction examples
+- **lineage_system**: Created `07_LINEAGE_AND_CONFIDENCE` with lineage schema, confidence classes, and examples
+- **agent_registry**: Created `13_AGENT_REGISTRY` with replay, contradiction, lifecycle, observability, and inventory intelligence agent specs
+- **operational_intelligence**: Created `14_OPERATIONAL_INTELLIGENCE` for runtime learnings, dashboard usefulness, Telegram quality, and long-run observations
+- **replay_cognition**: Created `15_REPLAY_COGNITION` for no-entry patterns, EV blindness archetypes, lifecycle clusters, and contradiction recurrence
+- **operator_workflows**: Created `16_OPERATOR_WORKFLOWS` for frontier review, fact-candidate review, contradiction review, and session discipline
+- **primary_active_frontier**: [[FRONTIER_EV_BLINDNESS]]
+- **promotion_status**: No FACT promotion; all frontier outputs remain advisory and evidence-bound
+- **routing_status**: Proposal-only and operator-reviewed; no autonomous approval
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous vault rewriting enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Replay/trading runtime executed**: No

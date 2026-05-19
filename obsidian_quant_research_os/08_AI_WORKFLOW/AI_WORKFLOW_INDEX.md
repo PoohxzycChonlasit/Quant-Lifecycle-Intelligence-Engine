@@ -27,6 +27,10 @@ High for the context budget and safety rules copied from the bootstrap layer.
 - [[PLAYBOOK]]
 - [[OPERATOR_DASHBOARD]]
 - [[SKILLS_INDEX]]
+- [[HERMES_GOVERNANCE]]
+- [[HERMES_RUNTIME_ARCHITECTURE]]
+- [[HERMES_EVOLUTION_MAP]]
+- [[HERMES_TELEGRAM_INTEGRATION]]
 
 ## Startup Rules
 

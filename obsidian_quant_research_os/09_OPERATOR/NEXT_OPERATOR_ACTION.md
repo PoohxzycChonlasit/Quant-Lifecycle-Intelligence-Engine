@@ -2,17 +2,17 @@
 
 ## Next Operator Action
 
-- Run bounded semantic health after evidence notes are added.
+- Collect replay evidence for the 13 weak signals before any promotion.
 
 ## Highest Utility Task
 
-- task_id: TQ-SEMANTIC-001
-- title: Refresh semantic link health after new evidence notes
-- category: SEMANTIC_LINKING
-- utility_score: 58
-- status: PENDING
-- evidence_needed: New or changed allowed starter/dashboard/evidence notes.
-- source: NEXT_BEST_RESEARCH_ACTIONS.md
+- task_id: TQ-REPLAY-000-WEAK-SIGNALS
+- title: Collect replay evidence for 13 weak signals
+- category: REPLAY_COLLECTION
+- utility_score: 100
+- status: READY
+- evidence_needed: Replay-backed evidence summaries tied to each weak-signal claim.
+- source: RESEARCH_STATE.md; evidence_maturity_summary.md
 
 ## Evidence / Source
 

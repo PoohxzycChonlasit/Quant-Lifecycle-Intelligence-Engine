@@ -34,6 +34,7 @@ Low. Items here are hypotheses unless explicitly promoted through evidence.
 - HYPOTHESIS: Lifecycle coordination may improve research clarity. Evidence needed from lifecycle reports and reviewed documentation.
 - HYPOTHESIS: Markov research may provide useful market memory signals. Evidence needed from `research/markov_analysis.py`, `research/markov_backtest.py`, and replay results.
 - HYPOTHESIS: Hermes can help preserve research state without affecting runtime. Evidence needed after Hermes scaffold and dry runs exist.
+  - **Update 2026-05-19**: Confirmed operational. Hermes Phase 4–25A shows research state preservation, governed dashboard, Telegram notification, and vault knowledge consolidation — all without any runtime modification. Promote to FACT_CANDIDATE pending operator approval. See [[HERMES_EVOLUTION_MAP]].
 
 ## Next Action
 
