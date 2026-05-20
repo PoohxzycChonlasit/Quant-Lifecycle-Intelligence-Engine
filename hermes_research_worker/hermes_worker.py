@@ -67,6 +67,34 @@ from hermes_background_runtime import (
 from hermes_dashboard import run_dashboard
 from hermes_web_dashboard import run_web_dashboard, DEFAULT_PORT as WEB_DEFAULT_PORT
 from hermes_live_runtime import run_live_runtime, PROFILES as LIVE_PROFILES
+from hermes_cognition_runtime import (
+    build_agent_coordination_summary,
+    build_cognition_arbitration_summary,
+    build_cognition_status,
+    build_cognition_memory_summary,
+    build_cognition_timeline_summary,
+    build_cognition_quality_summary,
+    build_cognition_cascade_summary,
+    build_cognitive_compression_summary,
+    build_cognitive_stability_summary,
+    build_cross_frontier_intelligence_summary,
+    build_drift_summary,
+    build_emergent_pattern_summary,
+    build_entity_relationship_summary,
+    build_frontier_pressure_summary,
+    build_knowledge_graph_summary,
+    build_long_horizon_continuity_summary,
+    build_meta_cognition_summary,
+    build_multi_agent_timeline_summary,
+    build_pressure_history_summary,
+    build_proposal_history_summary,
+    build_proposal_queue_summary,
+    build_research_heatmap_summary,
+    build_session_guidance_summary,
+    build_strategic_routing_summary,
+    build_workload_balancing_summary,
+    write_cognition_dashboard,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1023,6 +1051,343 @@ def cmd_daily_startup(
     return {"startup": summary, "report": report}
 
 
+def cmd_frontier_pressure() -> dict:
+    """Summarize live governed frontier pressure."""
+    _section("FRONTIER-PRESSURE")
+    summary = build_frontier_pressure_summary(write_outputs=True)
+    highest = summary["highest_pressure"]
+    print(f"  pressure_notes        : {summary['pressure_note_count']}")
+    print(f"  frontier_notes        : {summary['frontier_note_count']}")
+    print(f"  highest_pressure      : {highest.get('title', 'UNKNOWN')}")
+    print(f"  urgency               : {highest.get('urgency', 'UNKNOWN')}")
+    print(f"  contradiction_items   : {len(summary['contradiction_escalations'])}")
+    print(f"  evidence_gap_items    : {len(summary['evidence_gap_pressure'])}")
+    print(f"  stale_frontiers       : {len(summary['stale_frontiers'])}")
+    print(f"  next_operator_action  : {summary['next_operator_action']}")
+    print("  authority             : advisory only")
+    print("  replay_executed       : No")
+    return summary
+
+
+def cmd_proposal_queue() -> dict:
+    """Summarize governed DRAFT proposal queue."""
+    _section("PROPOSAL-QUEUE")
+    summary = build_proposal_queue_summary(write_outputs=True)
+    print(f"  proposal_count        : {summary['proposal_count']}")
+    print(f"  draft_count           : {summary['draft_count']}")
+    print(f"  non_draft_count       : {summary['non_draft_count']}")
+    print(f"  stale_count           : {summary['stale_count']}")
+    print(f"  next_operator_action  : {summary['next_operator_action']}")
+    print("  automatic_activation  : No")
+    print("  autonomous_execution  : No")
+    return summary
+
+
+def cmd_session_guidance() -> dict:
+    """Generate session start guidance from pressure/proposal state."""
+    _section("SESSION-GUIDANCE")
+    summary = build_session_guidance_summary(write_outputs=True)
+    print(f"  frontier              : {summary['frontier']}")
+    print(f"  frontier_urgency      : {summary['frontier_urgency']}")
+    print(f"  proposal              : {summary['proposal']}")
+    print(f"  contradiction_summary : {summary['unresolved_contradiction_summary']}")
+    print(f"  stale_warning         : {summary['stale_cognition_warning']}")
+    print(f"  next_action           : {summary['next_best_cognition_action']}")
+    print("  authority             : advisory only")
+    return summary
+
+
+def cmd_cognition_status() -> dict:
+    """Build full bounded cognition runtime status."""
+    _section("COGNITION-STATUS")
+    summary = build_cognition_status(write_outputs=True)
+    dashboard = write_cognition_dashboard(status=summary)
+    fp = summary["frontier_pressure"]
+    pq = summary["proposal_queue"]
+    drift = summary["drift_detection"]
+    kg = summary["knowledge_graph"]
+    print(f"  highest_pressure      : {fp['highest_pressure'].get('title', 'UNKNOWN')}")
+    print(f"  proposal_count        : {pq['proposal_count']}")
+    print(f"  unresolved_contradict : {drift['unresolved_contradiction_count']}")
+    print(f"  knowledge_links       : {kg['total_link_count']}")
+    print(f"  dashboard             : {dashboard['html_path']}")
+    print("  authority             : advisory only")
+    print("  autonomous_truth      : No")
+    print("  replay_executed       : No")
+    return summary
+
+
+def cmd_daily_cognition_summary() -> dict:
+    """Write daily cognition summary outputs for operator review."""
+    _section("DAILY-COGNITION-SUMMARY")
+    summary = build_cognition_status(write_outputs=True)
+    write_cognition_dashboard(status=summary)
+    print(f"  next_action           : {summary['session_guidance']['next_best_cognition_action']}")
+    print(f"  proposal_queue        : {summary['proposal_queue']['proposal_count']} DRAFT proposal(s)")
+    print(f"  drift_alerts          : {len(summary['drift_detection']['operator_review_alerts'])}")
+    print("  bounded_loop          : Yes")
+    print("  recursive_self_improve: No")
+    return summary
+
+
+def cmd_cognition_dashboard() -> dict:
+    """Write read-only cognition dashboard export."""
+    _section("COGNITION-DASHBOARD")
+    status = build_cognition_status(write_outputs=True)
+    dashboard = write_cognition_dashboard(status=status)
+    print(f"  html_path             : {dashboard['html_path']}")
+    print(f"  json_path             : {dashboard['json_path']}")
+    print("  localhost_ready       : Yes")
+    print("  read_only             : Yes")
+    print("  runtime_authority     : No")
+    return dashboard
+
+
+def cmd_cognitive_drift() -> dict:
+    """Build bounded cognitive drift summary."""
+    _section("COGNITIVE-DRIFT")
+    summary = build_drift_summary(write_outputs=True)
+    print(f"  stale_theory_count    : {summary['stale_theory_count']}")
+    print(f"  unresolved_contradict : {summary['unresolved_contradiction_count']}")
+    print(f"  aging_weak_signals    : {summary['aging_weak_signal_count']}")
+    print(f"  frontier_stagnation   : {summary['frontier_stagnation_count']}")
+    print("  correction_authority  : No")
+    return summary
+
+
+def cmd_cognition_graph() -> dict:
+    """Build bounded knowledge graph linkage summary."""
+    _section("COGNITION-GRAPH")
+    summary = build_knowledge_graph_summary(write_outputs=True)
+    print(f"  cluster_count         : {summary['cluster_count']}")
+    print(f"  total_link_count      : {summary['total_link_count']}")
+    print(f"  linkage_summary       : {summary['frontier_linkage_summary']}")
+    print("  governance_safe       : Yes")
+    return summary
+
+
+def cmd_cognition_memory() -> dict:
+    """Build persistent bounded cognition memory summary."""
+    _section("COGNITION-MEMORY")
+    summary = build_cognition_memory_summary(write_outputs=True, append_snapshot=True)
+    snapshot = summary.get("memory_snapshot", {})
+    print(f"  memory_scope          : {summary['memory_scope']}")
+    print(f"  frontier_memory       : {summary['frontier_memory_count']}")
+    print(f"  proposal_memory       : {summary['proposal_memory_count']}")
+    print(f"  contradiction_memory  : {summary['contradiction_memory_count']}")
+    print(f"  operator_review_memory: {summary['operator_review_memory_count']}")
+    print(f"  snapshot_ledger       : {snapshot.get('jsonl_path', 'NOT WRITTEN')}")
+    print("  authority             : advisory only")
+    print("  autonomous_truth      : No")
+    return summary
+
+
+def cmd_pressure_history() -> dict:
+    """Build longitudinal pressure history summary."""
+    _section("PRESSURE-HISTORY")
+    summary = build_pressure_history_summary(write_outputs=True)
+    highest = summary["highest_current_pressure"]
+    print(f"  pressure_history_count: {summary['pressure_history_count']}")
+    print(f"  highest_pressure      : {highest.get('title', 'UNKNOWN')}")
+    print(f"  urgency               : {highest.get('urgency', 'UNKNOWN')}")
+    print(f"  escalation_detected   : {summary['escalation_detected']}")
+    print(f"  unresolved_hours      : {summary['unresolved_duration_hours']}")
+    print("  autonomous_correction : No")
+    return summary
+
+
+def cmd_proposal_history() -> dict:
+    """Build proposal lifecycle and aging summary."""
+    _section("PROPOSAL-HISTORY")
+    summary = build_proposal_history_summary(write_outputs=True)
+    print(f"  proposal_count        : {summary['proposal_count']}")
+    print(f"  allowed_states        : {', '.join(summary['allowed_states'])}")
+    print(f"  state_counts          : {summary['state_counts']}")
+    print(f"  stale_proposal_count  : {summary['stale_proposal_count']}")
+    print(f"  activation_authority  : {summary['activation_authority']}")
+    print("  autonomous_execution  : No")
+    return summary
+
+
+def cmd_cognition_timeline() -> dict:
+    """Build longitudinal cognition timeline summary."""
+    _section("COGNITION-TIMELINE")
+    summary = build_cognition_timeline_summary(write_outputs=True)
+    print(f"  timeline_count        : {summary['timeline_count']}")
+    print(f"  frontier_count        : {summary['frontier_evolution']['frontier_count']}")
+    print(f"  contradiction_items   : {summary['contradiction_evolution']['current_escalation_count']}")
+    print(f"  proposal_count        : {summary['proposal_evolution']['proposal_count']}")
+    print(f"  stale_theories        : {summary['drift_progression']['stale_theory_count']}")
+    print("  authority             : advisory only")
+    return summary
+
+
+def cmd_research_heatmap() -> dict:
+    """Build operator attention heatmap summary."""
+    _section("RESEARCH-HEATMAP")
+    summary = build_research_heatmap_summary(write_outputs=True)
+    print(f"  hottest_frontier      : {summary['hottest_frontier'].get('title', 'UNKNOWN')}")
+    print(f"  highest_contradiction : {summary['highest_contradiction_pressure'].get('title', 'NONE')}")
+    print(f"  oldest_proposal       : {summary['oldest_unresolved_proposal'].get('title', 'NONE')}")
+    print(f"  linked_entity         : {summary['most_linked_canonical_entity'].get('title', 'NONE')}")
+    print(f"  hotspot_count         : {len(summary['operator_attention_hotspots'])}")
+    print("  runtime_authority     : No")
+    return summary
+
+
+def cmd_agent_coordination() -> dict:
+    """Build governed multi-agent coordination summary."""
+    _section("AGENT-COORDINATION")
+    summary = build_agent_coordination_summary(write_outputs=True)
+    print(f"  agent_role_count      : {summary['agent_role_count']}")
+    print(f"  frontier_ownership    : {summary['frontier_ownership_count']}")
+    print(f"  contradiction_route   : {summary['escalation_routes']['contradiction_route']}")
+    print("  autonomous_delegation : No")
+    return summary
+
+
+def cmd_cognition_arbitration() -> dict:
+    """Build cognition arbitration summary."""
+    _section("COGNITION-ARBITRATION")
+    summary = build_cognition_arbitration_summary(write_outputs=True)
+    print(f"  conflict_score        : {summary['conflict_score']}")
+    print(f"  proposal_overlap      : {summary['proposal_overlap_count']}")
+    print(f"  contradiction_weight  : {summary['contradiction_weight']}")
+    print(f"  arbitration_authority : {summary['arbitration_authority']}")
+    return summary
+
+
+def cmd_cross_frontier_intelligence() -> dict:
+    """Build cross-frontier intelligence summary."""
+    _section("CROSS-FRONTIER-INTELLIGENCE")
+    summary = build_cross_frontier_intelligence_summary(write_outputs=True)
+    print(f"  note_count            : {summary['cross_frontier_note_count']}")
+    print(f"  dependency_edges      : {summary['dependency_edge_count']}")
+    print(f"  causal_claim_authority: {summary['causal_claim_authority']}")
+    print("  autonomous_conclusion : No")
+    return summary
+
+
+def cmd_entity_relationships() -> dict:
+    """Build canonical entity relationship summary."""
+    _section("ENTITY-RELATIONSHIPS")
+    summary = build_entity_relationship_summary(write_outputs=True)
+    print(f"  entity_count          : {summary['entity_count']}")
+    print(f"  relationship_edges    : {summary['relationship_edge_count']}")
+    print(f"  truth_promotion       : {summary['truth_promotion_authority']}")
+    print("  governance_safe       : Yes")
+    return summary
+
+
+def cmd_multi_agent_timeline() -> dict:
+    """Build multi-agent timeline summary."""
+    _section("MULTI-AGENT-TIMELINE")
+    summary = build_multi_agent_timeline_summary(write_outputs=True)
+    print(f"  timeline_note_count   : {summary['timeline_note_count']}")
+    print(f"  agent_role_count      : {summary['agent_role_count']}")
+    print(f"  replay_execution      : No")
+    print("  authority             : advisory only")
+    return summary
+
+
+def cmd_cognitive_workload() -> dict:
+    """Build cognitive workload balancing summary."""
+    _section("COGNITIVE-WORKLOAD")
+    summary = build_workload_balancing_summary(write_outputs=True)
+    print(f"  proposal_backlog      : {summary['proposal_backlog_count']}")
+    print(f"  contradiction_density : {summary['contradiction_density']}")
+    print(f"  workload_hotspots     : {len(summary['workload_hotspots'])}")
+    print(f"  reprioritization      : {summary['reprioritization_authority']}")
+    return summary
+
+
+def cmd_cognition_quality() -> dict:
+    """Build cognition quality intelligence summary."""
+    _section("COGNITION-QUALITY")
+    summary = build_cognition_quality_summary(write_outputs=True)
+    print(f"  frontier_clarity      : {summary['frontier_clarity_score']}")
+    print(f"  contradiction_density : {summary['contradiction_density_score']}")
+    print(f"  continuity_integrity  : {summary['continuity_integrity_score']}")
+    print(f"  quality_authority     : {summary['quality_authority']}")
+    return summary
+
+
+def cmd_emergent_patterns() -> dict:
+    """Build emergent pattern intelligence summary."""
+    _section("EMERGENT-PATTERNS")
+    summary = build_emergent_pattern_summary(write_outputs=True)
+    print(f"  motif_count           : {summary['motif_count']}")
+    print(f"  contradiction_recur   : {summary['contradiction_recurrence']}")
+    print(f"  pattern_authority     : {summary['pattern_authority']}")
+    print(f"  causal_claim_authority: {summary['causal_claim_authority']}")
+    return summary
+
+
+def cmd_cognition_cascades() -> dict:
+    """Build cognition cascade intelligence summary."""
+    _section("COGNITION-CASCADES")
+    summary = build_cognition_cascade_summary(write_outputs=True)
+    print(f"  cascade_edges         : {summary['cascade_edge_count']}")
+    print(f"  contradiction_cascade : {summary['contradiction_cascade_count']}")
+    print(f"  autonomous_conclusion : {summary['autonomous_conclusion_authority']}")
+    print("  recursive_self_improve: No")
+    return summary
+
+
+def cmd_cognitive_stability() -> dict:
+    """Build cognitive stability intelligence summary."""
+    _section("COGNITIVE-STABILITY")
+    summary = build_cognitive_stability_summary(write_outputs=True)
+    print(f"  stability_score       : {summary['stability_score']}")
+    print(f"  frontier_resilience   : {summary['frontier_resilience']}")
+    print(f"  contradiction_vol     : {summary['contradiction_volatility']}")
+    print(f"  correction_authority  : {summary['autonomous_correction_authority']}")
+    return summary
+
+
+def cmd_meta_cognition() -> dict:
+    """Build bounded meta-cognition summary."""
+    _section("META-COGNITION")
+    summary = build_meta_cognition_summary(write_outputs=True)
+    print(f"  fragmentation_score   : {summary['fragmentation_score']}")
+    print(f"  unresolved_cognition  : {summary['unresolved_cognition_count']}")
+    print(f"  stale_proposals       : {summary['stale_proposal_patterns']}")
+    print(f"  self_modification     : {summary['self_modification_authority']}")
+    return summary
+
+
+def cmd_cognitive_compression() -> dict:
+    """Build bounded cognition compression summary."""
+    _section("COGNITIVE-COMPRESSION")
+    summary = build_cognitive_compression_summary(write_outputs=True)
+    print(f"  compressed_clusters   : {summary['compressed_cluster_count']}")
+    print(f"  compression_authority : {summary['compression_authority']}")
+    print("  truth_mutation        : No")
+    return summary
+
+
+def cmd_strategic_routing() -> dict:
+    """Build strategic cognition routing summary."""
+    _section("STRATEGIC-ROUTING")
+    summary = build_strategic_routing_summary(write_outputs=True)
+    print(f"  high_leverage_count   : {len(summary['high_leverage_frontiers'])}")
+    print(f"  bottleneck_count      : {len(summary['cognition_bottlenecks'])}")
+    print(f"  execution_authority   : {summary['execution_authority']}")
+    print("  autonomous_repriority : No")
+    return summary
+
+
+def cmd_long_horizon_continuity() -> dict:
+    """Build long-horizon continuity intelligence summary."""
+    _section("LONG-HORIZON-CONTINUITY")
+    summary = build_long_horizon_continuity_summary(write_outputs=True)
+    print(f"  long_horizon_notes    : {summary['long_horizon_note_count']}")
+    print(f"  unresolved_hours      : {summary['contradiction_lifespan']['unresolved_duration_hours']}")
+    print(f"  governance_mutation   : {summary['governance_mutation_authority']}")
+    print("  replay_execution      : No")
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -1248,6 +1613,141 @@ def main() -> None:
         help="With --daily-startup, also write a local startup report.",
     )
     parser.add_argument(
+        "--frontier-pressure",
+        action="store_true",
+        help="Summarize highest-pressure cognition zones. Advisory-only.",
+    )
+    parser.add_argument(
+        "--cognition-status",
+        action="store_true",
+        help="Build full bounded cognition runtime status and dashboard export.",
+    )
+    parser.add_argument(
+        "--proposal-queue",
+        action="store_true",
+        help="Summarize DRAFT-only proposal queue and aging. No activation authority.",
+    )
+    parser.add_argument(
+        "--session-guidance",
+        action="store_true",
+        help="Generate session start guidance from frontier pressure and proposals.",
+    )
+    parser.add_argument(
+        "--daily-cognition-summary",
+        action="store_true",
+        help="Generate daily governed cognition summary for operator review.",
+    )
+    parser.add_argument(
+        "--cognition-dashboard",
+        action="store_true",
+        help="Write read-only cognition dashboard export.",
+    )
+    parser.add_argument(
+        "--cognitive-drift",
+        action="store_true",
+        help="Summarize stale theories, contradiction pressure, and weak-signal aging.",
+    )
+    parser.add_argument(
+        "--cognition-graph",
+        action="store_true",
+        help="Summarize canonical entity, frontier, proposal, and replay cognition linkage.",
+    )
+    parser.add_argument(
+        "--cognition-memory",
+        action="store_true",
+        help="Write bounded append-first cognition memory snapshot. Advisory-only.",
+    )
+    parser.add_argument(
+        "--pressure-history",
+        action="store_true",
+        help="Summarize longitudinal frontier and contradiction pressure history.",
+    )
+    parser.add_argument(
+        "--proposal-history",
+        action="store_true",
+        help="Summarize governed proposal lifecycle states and aging.",
+    )
+    parser.add_argument(
+        "--cognition-timeline",
+        action="store_true",
+        help="Summarize frontier, contradiction, proposal, and drift timeline state.",
+    )
+    parser.add_argument(
+        "--research-heatmap",
+        action="store_true",
+        help="Summarize operator attention hotspots from cognition history.",
+    )
+    parser.add_argument(
+        "--agent-coordination",
+        action="store_true",
+        help="Summarize governed agent coordination and frontier ownership.",
+    )
+    parser.add_argument(
+        "--cognition-arbitration",
+        action="store_true",
+        help="Summarize cognition conflicts, proposal collisions, and contradiction-first arbitration.",
+    )
+    parser.add_argument(
+        "--cross-frontier-intelligence",
+        action="store_true",
+        help="Summarize cross-frontier dependency and pressure propagation signals.",
+    )
+    parser.add_argument(
+        "--entity-relationships",
+        action="store_true",
+        help="Summarize canonical entity relationship and pressure propagation graph.",
+    )
+    parser.add_argument(
+        "--multi-agent-timeline",
+        action="store_true",
+        help="Summarize multi-agent frontier, contradiction, proposal, and replay cognition timelines.",
+    )
+    parser.add_argument(
+        "--cognitive-workload",
+        action="store_true",
+        help="Summarize workload hotspots, proposal backlog, and contradiction density.",
+    )
+    parser.add_argument(
+        "--cognition-quality",
+        action="store_true",
+        help="Summarize weak-signal-only cognition quality metrics.",
+    )
+    parser.add_argument(
+        "--emergent-patterns",
+        action="store_true",
+        help="Summarize weak-signal-only emergent cognition motifs and pressure patterns.",
+    )
+    parser.add_argument(
+        "--cognition-cascades",
+        action="store_true",
+        help="Summarize bounded cognition cascade propagation signals.",
+    )
+    parser.add_argument(
+        "--cognitive-stability",
+        action="store_true",
+        help="Summarize cognitive stability, volatility, and continuity robustness.",
+    )
+    parser.add_argument(
+        "--meta-cognition",
+        action="store_true",
+        help="Summarize bounded cognition-about-cognition and fragmentation signals.",
+    )
+    parser.add_argument(
+        "--cognitive-compression",
+        action="store_true",
+        help="Summarize bounded cognition compression clusters.",
+    )
+    parser.add_argument(
+        "--strategic-routing",
+        action="store_true",
+        help="Summarize high-leverage frontiers and cognition bottlenecks.",
+    )
+    parser.add_argument(
+        "--long-horizon-continuity",
+        action="store_true",
+        help="Summarize long-horizon theory, contradiction, and frontier continuity.",
+    )
+    parser.add_argument(
         "--background-runtime",
         action="store_true",
         help=(
@@ -1374,6 +1874,33 @@ def main() -> None:
         args.daily_startup,
         args.notify_summary,
         args.startup_report,
+        args.frontier_pressure,
+        args.cognition_status,
+        args.proposal_queue,
+        args.session_guidance,
+        args.daily_cognition_summary,
+        args.cognition_dashboard,
+        args.cognitive_drift,
+        args.cognition_graph,
+        args.cognition_memory,
+        args.pressure_history,
+        args.proposal_history,
+        args.cognition_timeline,
+        args.research_heatmap,
+        args.agent_coordination,
+        args.cognition_arbitration,
+        args.cross_frontier_intelligence,
+        args.entity_relationships,
+        args.multi_agent_timeline,
+        args.cognitive_workload,
+        args.cognition_quality,
+        args.emergent_patterns,
+        args.cognition_cascades,
+        args.cognitive_stability,
+        args.meta_cognition,
+        args.cognitive_compression,
+        args.strategic_routing,
+        args.long_horizon_continuity,
         args.background_runtime,
         args.runtime_status,
         args.stop_runtime,
@@ -1500,6 +2027,87 @@ def main() -> None:
 
     if args.startup_report:
         cmd_startup_report(model_probe=args.model_probe)
+
+    if args.frontier_pressure:
+        cmd_frontier_pressure()
+
+    if args.proposal_queue:
+        cmd_proposal_queue()
+
+    if args.session_guidance:
+        cmd_session_guidance()
+
+    if args.cognition_status:
+        cmd_cognition_status()
+
+    if args.daily_cognition_summary:
+        cmd_daily_cognition_summary()
+
+    if args.cognition_dashboard:
+        cmd_cognition_dashboard()
+
+    if args.cognitive_drift:
+        cmd_cognitive_drift()
+
+    if args.cognition_graph:
+        cmd_cognition_graph()
+
+    if args.cognition_memory:
+        cmd_cognition_memory()
+
+    if args.pressure_history:
+        cmd_pressure_history()
+
+    if args.proposal_history:
+        cmd_proposal_history()
+
+    if args.cognition_timeline:
+        cmd_cognition_timeline()
+
+    if args.research_heatmap:
+        cmd_research_heatmap()
+
+    if args.agent_coordination:
+        cmd_agent_coordination()
+
+    if args.cognition_arbitration:
+        cmd_cognition_arbitration()
+
+    if args.cross_frontier_intelligence:
+        cmd_cross_frontier_intelligence()
+
+    if args.entity_relationships:
+        cmd_entity_relationships()
+
+    if args.multi_agent_timeline:
+        cmd_multi_agent_timeline()
+
+    if args.cognitive_workload:
+        cmd_cognitive_workload()
+
+    if args.cognition_quality:
+        cmd_cognition_quality()
+
+    if args.emergent_patterns:
+        cmd_emergent_patterns()
+
+    if args.cognition_cascades:
+        cmd_cognition_cascades()
+
+    if args.cognitive_stability:
+        cmd_cognitive_stability()
+
+    if args.meta_cognition:
+        cmd_meta_cognition()
+
+    if args.cognitive_compression:
+        cmd_cognitive_compression()
+
+    if args.strategic_routing:
+        cmd_strategic_routing()
+
+    if args.long_horizon_continuity:
+        cmd_long_horizon_continuity()
 
     if args.background_runtime:
         cmd_background_runtime(telegram=args.runtime_telegram)

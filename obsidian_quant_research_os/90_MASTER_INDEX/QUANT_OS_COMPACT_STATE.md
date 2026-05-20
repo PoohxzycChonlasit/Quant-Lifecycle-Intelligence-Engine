@@ -139,7 +139,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Research State Summary
 
-- **Timestamp**: 2026-05-19 19:24:55
+- **Timestamp**: 2026-05-20 09:33:28
 - **phase**: weak-signal replay collection
 - **maturity_score**: 15
 - **fact_count**: 0
@@ -151,7 +151,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Task Queue Summary
 
-- **Timestamp**: 2026-05-19 19:24:55
+- **Timestamp**: 2026-05-20 09:33:28
 - **total_tasks**: 19
 - **ready_tasks**: 14
 - **blocked_tasks**: 3
@@ -298,4 +298,154 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Autonomous vault rewriting enabled**: No
 - **Autonomous replay execution enabled**: No
 - **Autonomous truth mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 27 Assisted Cognition Proposal Engine Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 27 - Hermes Assisted Cognition Proposal Engine + Frontier Pressure System
+- **new_vault_notes**: 35
+- **vault_notes_updated**: 2 (`MASTER_QUANT_OS_INDEX.md`, `QUANT_OS_COMPACT_STATE.md`)
+- **new_cognition_folders**: 6
+- **canonical_entities**: Created `17_CANONICAL_ENTITIES` for EV blindness, contradiction pressure, continuity drift, replay starvation, lifecycle fracture, and observability gap
+- **proposal_engine**: Created `18_COGNITION_PROPOSALS` with architecture, workflow, review lifecycle, confidence model, and four proposal examples
+- **frontier_pressure**: Created `19_FRONTIER_PRESSURE` with pressure architecture, signal classification, priority model, staleness model, and three pressure examples
+- **session_intelligence**: Created `20_SESSION_INTELLIGENCE` with start guidance, end review, session routing, operator attention routing, and examples
+- **cognitive_timelines**: Created `21_COGNITIVE_TIMELINES` for frontier evolution, contradiction emergence, and replay discovery progression
+- **continuous_cognition**: Created `22_CONTINUOUS_COGNITION` defining bounded observation-to-proposal-to-operator flows
+- **primary_attention_route**: [[PRESSURE_CONTRADICTION_ZONES]] -> [[PROPOSAL_CONTRADICTION_CLUSTER_REVIEW_001]]
+- **proposal_status**: All proposals are DRAFT and operator-reviewed only
+- **loop_status**: Bounded cognition loop only; no recursive self-improvement
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous vault rewriting enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Recursive self-improvement enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 28 Live Cognition Runtime Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 28 - Hermes Live Cognition Runtime + Operational Cognition Dashboard
+- **hermes_runtime_files_created**: `hermes_cognition_runtime.py`, `tests/test_cognition_runtime.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`, `hermes_web_dashboard.py`
+- **commands_added**: `--frontier-pressure`, `--cognition-status`, `--proposal-queue`, `--session-guidance`, `--daily-cognition-summary`, `--cognition-dashboard`, `--cognitive-drift`, `--cognition-graph`
+- **frontier_pressure_runtime**: Reads governed pressure/frontier notes and routes highest pressure zone as advisory-only
+- **proposal_queue_runtime**: Tracks DRAFT-only proposal queue, review state, and staleness without activation authority
+- **session_guidance_runtime**: Produces next best cognition action from contradiction pressure and proposal queue
+- **cognition_dashboard**: Static dashboard export plus localhost web dashboard cognition payload; read-only and operator-focused
+- **drift_detection**: Weak-signal-only stale theory, contradiction, replay starvation, and frontier stagnation summaries
+- **knowledge_graph**: Canonical entity, frontier, proposal, replay cognition, session, and loop linkage summary
+- **continuous_cognition_loop**: Bounded observation -> cognition pressure -> proposal queue -> session guidance -> operator review -> continuity update
+- **test_status**: 11 unittest checks passed for governed runtime and cognition runtime
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous vault rewriting enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Recursive self-improvement enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 29 Persistent Cognition Memory Runtime Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 29 - Persistent Cognitive Memory Runtime + Longitudinal Cognition Intelligence
+- **new_vault_notes**: 17
+- **vault_notes_updated**: 2 (`MASTER_QUANT_OS_INDEX.md`, `QUANT_OS_COMPACT_STATE.md`)
+- **hermes_runtime_files_modified**: `hermes_cognition_runtime.py`, `hermes_worker.py`, `hermes_web_dashboard.py`
+- **hermes_runtime_files_created**: `tests/test_cognition_memory_runtime.py`
+- **commands_added**: `--cognition-memory`, `--pressure-history`, `--proposal-history`, `--cognition-timeline`, `--research-heatmap`
+- **cognition_memory**: Created bounded append-first memory architecture and ledgers for frontier, proposal, contradiction, and operator review history
+- **pressure_history**: Created pressure model and timelines for frontier, contradiction, and staleness pressure
+- **proposal_lifecycle**: Created governed proposal state machine, aging model, and escalation rules
+- **operator_interaction_memory**: Created bounded review-decision and attention-pattern memory without behavioral optimization
+- **cognition_timeline_runtime**: Hermes now summarizes frontier, contradiction, proposal, and drift evolution from governed notes
+- **research_heatmap**: Hermes now routes operator attention to hottest frontier, highest contradiction pressure, oldest unresolved proposal, and most linked canonical entity
+- **dashboard_evolution**: Static and localhost dashboards include cognition memory, pressure history, proposal lifecycle, and heatmap panels
+- **memory_scope**: bounded cognition history only
+- **promotion_status**: No FACT promotion; no contradiction auto-resolution
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous vault rewriting enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Recursive self-improvement enabled**: No
+- **Autonomous governance mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 30 Multi-Agent Cognition Coordination Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 30 - Multi-Agent Cognition Coordination + Cross-Frontier Intelligence
+- **new_vault_notes**: 33
+- **vault_notes_updated**: 2 (`MASTER_QUANT_OS_INDEX.md`, `QUANT_OS_COMPACT_STATE.md`)
+- **hermes_runtime_files_modified**: `hermes_cognition_runtime.py`, `hermes_worker.py`, `hermes_web_dashboard.py`
+- **hermes_runtime_files_created**: `tests/test_cognition_coordination_runtime.py`
+- **commands_added**: `--agent-coordination`, `--cognition-arbitration`, `--cross-frontier-intelligence`, `--entity-relationships`, `--multi-agent-timeline`, `--cognitive-workload`, `--cognition-quality`
+- **coordination_layer**: Created governed agent coordination architecture, frontier ownership, routing discipline, contradiction escalation routing, and observability coordination
+- **cognition_arbitration**: Created arbitration, frontier conflict, proposal collision, and entity contradiction models; operator review remains required
+- **cross_frontier_intelligence**: Created correlation, pressure propagation, frontier dependency, contradiction propagation, and three example syntheses
+- **entity_relationships**: Created canonical entity relationship, dependency, pressure propagation, and cluster summary models
+- **multi_agent_timelines**: Created multi-agent timeline architecture, frontier evolution by domain, contradiction evolution, and replay intelligence propagation notes
+- **cognitive_workload**: Created workload balancing, neglected frontier, proposal backlog, and contradiction density models
+- **cognition_quality**: Created weak-signal-only cognition quality, frontier clarity, contradiction density, continuity integrity, and proposal usefulness models
+- **dashboard_evolution**: Static and localhost dashboards include agent coordination, arbitration, cross-frontier intelligence, and cognition quality panels
+- **coordination_scope**: bounded advisory coordination only
+- **promotion_status**: No FACT promotion; no contradiction auto-resolution; no autonomous delegation
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous vault rewriting enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Recursive self-improvement enabled**: No
+- **Autonomous governance mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 31 Emergent Cognition Intelligence Summary
+
+- **Timestamp**: 2026-05-19
+- **phase**: Phase 31 - Emergent Cognition Intelligence + Cognitive Stability Architecture
+- **new_vault_notes**: 32
+- **vault_notes_updated**: 2 (`MASTER_QUANT_OS_INDEX.md`, `QUANT_OS_COMPACT_STATE.md`)
+- **hermes_runtime_files_modified**: `hermes_cognition_runtime.py`, `hermes_worker.py`, `hermes_web_dashboard.py`
+- **hermes_runtime_files_created**: `tests/test_emergent_cognition_runtime.py`
+- **commands_added**: `--emergent-patterns`, `--cognition-cascades`, `--cognitive-stability`, `--meta-cognition`, `--cognitive-compression`, `--strategic-routing`, `--long-horizon-continuity`
+- **emergent_patterns**: Created weak-signal-only motif, contradiction recurrence, frontier convergence, pressure cascade, and replay starvation pattern notes
+- **cognition_cascades**: Created bounded cascade propagation model, contradiction/frontier/continuity cascade notes, and three example cascade syntheses
+- **cognitive_stability**: Created cognitive stability, frontier resilience, contradiction volatility, and continuity robustness models
+- **meta_cognition**: Created bounded meta-cognition architecture, frontier fragmentation, unresolved contradiction, and stale proposal pattern notes
+- **cognitive_compression**: Created bounded compression model for frontier history, contradiction timeline, and proposal clusters
+- **strategic_routing**: Created strategic operator routing, high-leverage frontier, cognition bottleneck, and frontier intersection notes
+- **long_horizon_continuity**: Created long-horizon continuity model, theory persistence, contradiction lifespan, and frontier durability notes
+- **dashboard_evolution**: Static and localhost dashboards include emergent patterns, cognitive stability, strategic routing, and long-horizon continuity panels
+- **intelligence_scope**: weak-signal-only, bounded, advisory cognition intelligence
+- **promotion_status**: No FACT promotion; no autonomous conclusions; no recursive self-improvement
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous vault rewriting enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Recursive self-improvement enabled**: No
+- **Autonomous governance mutation enabled**: No
 - **Replay/trading runtime executed**: No

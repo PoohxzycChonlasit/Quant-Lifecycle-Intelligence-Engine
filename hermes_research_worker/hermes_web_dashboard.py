@@ -254,6 +254,84 @@ _HTML = r"""<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- Cognition Dashboard -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Frontier Pressure</div>
+      <div id="cog-pressure" class="big-status">-</div>
+      <div id="cog-pressure-title" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Proposal Queue</div>
+      <div class="metric-row"><span class="metric-label">Draft proposals</span><span id="cog-proposals" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Non-draft</span><span id="cog-non-draft" class="metric-value">-</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cognition Focus</div>
+      <div id="cog-next-action" style="font-size:12px; line-height:1.45; color:var(--fg);">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cognition Memory</div>
+      <div class="metric-row"><span class="metric-label">Bounded items</span><span id="cog-memory-items" class="metric-value">-</span></div>
+      <div id="cog-memory-scope" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Pressure History</div>
+      <div class="metric-row"><span class="metric-label">History records</span><span id="cog-pressure-history" class="metric-value">-</span></div>
+      <div id="cog-pressure-escalation" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Proposal Lifecycle</div>
+      <div class="metric-row"><span class="metric-label">Allowed states</span><span id="cog-proposal-states" class="metric-value">-</span></div>
+      <div id="cog-proposal-history" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Research Heatmap</div>
+      <div class="metric-row"><span class="metric-label">Hotspots</span><span id="cog-heatmap-count" class="metric-value">-</span></div>
+      <div id="cog-heatmap" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Agent Coordination</div>
+      <div class="metric-row"><span class="metric-label">Agent roles</span><span id="cog-agent-roles" class="metric-value">-</span></div>
+      <div id="cog-frontier-owners" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cognition Arbitration</div>
+      <div class="metric-row"><span class="metric-label">Conflict score</span><span id="cog-conflict-score" class="metric-value">-</span></div>
+      <div id="cog-arbitration" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cross-Frontier Intelligence</div>
+      <div class="metric-row"><span class="metric-label">Dependency edges</span><span id="cog-cross-edges" class="metric-value">-</span></div>
+      <div id="cog-pressure-propagation" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cognition Quality</div>
+      <div class="metric-row"><span class="metric-label">Continuity integrity</span><span id="cog-quality" class="metric-value">-</span></div>
+      <div id="cog-quality-note" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Emergent Patterns</div>
+      <div class="metric-row"><span class="metric-label">Motifs</span><span id="cog-emergent" class="metric-value">-</span></div>
+      <div id="cog-emergent-note" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cognitive Stability</div>
+      <div class="metric-row"><span class="metric-label">Stability score</span><span id="cog-stability" class="metric-value">-</span></div>
+      <div id="cog-stability-note" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Strategic Routing</div>
+      <div class="metric-row"><span class="metric-label">Leverage zones</span><span id="cog-routing" class="metric-value">-</span></div>
+      <div id="cog-routing-note" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Long Horizon Continuity</div>
+      <div class="metric-row"><span class="metric-label">Continuity notes</span><span id="cog-horizon" class="metric-value">-</span></div>
+      <div id="cog-horizon-note" style="font-size:12px; color:var(--dim); margin-top:6px;">-</div>
+    </div>
+  </div>
+
   <!-- Event Feed -->
   <div class="card grid-1">
     <div class="card-title">Live Event Feed</div>
@@ -407,6 +485,57 @@ async function refresh() {
     document.getElementById('ts-heartbeat').innerHTML = fmtTs(d.last_heartbeat);
     document.getElementById('ts-start').innerHTML = fmtTs(d.start_time);
 
+    // Cognition status
+    const cog = d.cognition || {};
+    const fp = cog.frontier_pressure || {};
+    const hp = fp.highest_pressure || {};
+    const pq = cog.proposal_queue || {};
+    const sg = cog.session_guidance || {};
+    const cm = cog.cognition_memory || {};
+    const ph = cog.pressure_history || {};
+    const prh = cog.proposal_history || {};
+    const heat = cog.research_heatmap || {};
+    const ac = cog.agent_coordination || {};
+    const arb = cog.cognition_arbitration || {};
+    const xfi = cog.cross_frontier_intelligence || {};
+    const cq = cog.cognition_quality || {};
+    const ep = cog.emergent_patterns || {};
+    const cs = cog.cognitive_stability || {};
+    const sr = cog.strategic_routing || {};
+    const lh = cog.long_horizon_continuity || {};
+    document.getElementById('cog-pressure').textContent = hp.urgency || 'UNKNOWN';
+    document.getElementById('cog-pressure-title').textContent = hp.title || 'No frontier pressure loaded';
+    document.getElementById('cog-proposals').textContent = pq.draft_count ?? '-';
+    document.getElementById('cog-non-draft').textContent = pq.non_draft_count ?? '-';
+    document.getElementById('cog-next-action').textContent = sg.next_best_cognition_action || 'No cognition guidance loaded';
+    const memTotal = (cm.frontier_memory_count || 0) + (cm.proposal_memory_count || 0) + (cm.contradiction_memory_count || 0);
+    document.getElementById('cog-memory-items').textContent = memTotal || '-';
+    document.getElementById('cog-memory-scope').textContent = cm.memory_scope || 'No memory summary loaded';
+    document.getElementById('cog-pressure-history').textContent = ph.pressure_history_count ?? '-';
+    document.getElementById('cog-pressure-escalation').textContent = 'Escalation detected: ' + (ph.escalation_detected === true ? 'Yes' : ph.escalation_detected === false ? 'No' : 'unknown');
+    document.getElementById('cog-proposal-states').textContent = Array.isArray(prh.allowed_states) ? prh.allowed_states.length : '-';
+    document.getElementById('cog-proposal-history').textContent = prh.state_counts ? JSON.stringify(prh.state_counts) : 'No proposal history loaded';
+    const hotspots = heat.operator_attention_hotspots || [];
+    document.getElementById('cog-heatmap-count').textContent = hotspots.length || '-';
+    document.getElementById('cog-heatmap').textContent = (heat.hottest_frontier || {}).title || 'No heatmap loaded';
+    document.getElementById('cog-agent-roles').textContent = ac.agent_role_count ?? '-';
+    document.getElementById('cog-frontier-owners').textContent = 'Frontier owners: ' + (ac.frontier_ownership_count ?? '-');
+    document.getElementById('cog-conflict-score').textContent = arb.conflict_score ?? '-';
+    document.getElementById('cog-arbitration').textContent = arb.arbitration_authority || 'No arbitration summary loaded';
+    document.getElementById('cog-cross-edges').textContent = xfi.dependency_edge_count ?? '-';
+    document.getElementById('cog-pressure-propagation').textContent = ((xfi.pressure_propagation || {}).propagation_model) || 'No propagation summary loaded';
+    document.getElementById('cog-quality').textContent = cq.continuity_integrity_score ?? '-';
+    document.getElementById('cog-quality-note').textContent = cq.quality_authority || 'No quality summary loaded';
+    document.getElementById('cog-emergent').textContent = ep.motif_count ?? '-';
+    document.getElementById('cog-emergent-note').textContent = ep.pattern_authority || 'No emergent pattern summary loaded';
+    document.getElementById('cog-stability').textContent = cs.stability_score ?? '-';
+    document.getElementById('cog-stability-note').textContent = 'Volatility: ' + (cs.contradiction_volatility ?? '-');
+    const leverage = sr.high_leverage_frontiers || [];
+    document.getElementById('cog-routing').textContent = leverage.length || '-';
+    document.getElementById('cog-routing-note').textContent = sr.execution_authority ? 'Execution authority: ' + sr.execution_authority : 'No strategic routing loaded';
+    document.getElementById('cog-horizon').textContent = lh.long_horizon_note_count ?? '-';
+    document.getElementById('cog-horizon-note').textContent = lh.governance_mutation_authority ? 'Governance mutation: ' + lh.governance_mutation_authority : 'No long-horizon summary loaded';
+
     // Events
     const events = (d.recent_events || []).slice().reverse();
     if (events.length) {
@@ -439,6 +568,7 @@ setInterval(refresh, 2000);
 
 def _build_api_status() -> dict[str, Any]:
     from hermes_background_runtime import STATE_FILE
+    from hermes_cognition_runtime import build_cognition_status
     state = runtime_status()
 
     # Derive current action from event log
@@ -466,6 +596,7 @@ def _build_api_status() -> dict[str, Any]:
     state["telegram_enabled"] = state.get("loop_status") == "running"  # reflects actual telegram flag if we had it
     # Re-use the full event log for the feed
     state["recent_events"] = state.get("recent_events", [])
+    state["cognition"] = build_cognition_status(write_outputs=False)
     return state
 
 
