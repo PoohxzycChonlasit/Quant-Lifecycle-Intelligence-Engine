@@ -1,3 +1,4 @@
+__pycache__/
 **/__pycache__/
 **/**pycache**/
 **/*.pyc
@@ -22,19 +23,33 @@ cache/
 **/.pytest_cache/
 .vscode/
 .idea/
+
+# Hermes generated outputs (advisory-only, never commit)
+hermes_research_worker/outputs/
+hermes_research_worker/outputs/**
+
+# Obsidian app state (do not track UI session files)
 .obsidian/cache/
 .obsidian/workspace*
+.obsidian/graph.json
 obsidian_quant_research_os/.obsidian/workspace.json
 obsidian_quant_research_os/.obsidian/workspace*.json
+obsidian_quant_research_os/.obsidian/graph.json
 obsidian_quant_research_os/.obsidian/cache/
 **/.obsidian/workspace*.json
+**/.obsidian/graph.json
 **/.obsidian/cache/
+
+# Secrets and credentials
 .env
 **/.env
+*.env
 *.secret
 *.key
 telegram_token*
 bot_token*
+
+# OS artifacts
 Thumbs.db
 Desktop.ini
 
