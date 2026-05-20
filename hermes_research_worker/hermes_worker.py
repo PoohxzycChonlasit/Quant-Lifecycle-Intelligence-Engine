@@ -67,6 +67,56 @@ from hermes_background_runtime import (
 from hermes_dashboard import run_dashboard
 from hermes_web_dashboard import run_web_dashboard, DEFAULT_PORT as WEB_DEFAULT_PORT
 from hermes_live_runtime import run_live_runtime, PROFILES as LIVE_PROFILES
+from hermes_proposal_generation import generate_fast_proposals, generate_proposals, proposal_generation_status
+from hermes_proposal_alerts import notify_generated_proposals, proposal_alert_preview
+from hermes_cognition_index import build_cognition_index, cognition_index_status, select_cognition_candidates
+from hermes_external_ingestion import (
+    build_external_research_digest,
+    external_ingestion_status,
+    format_external_digest_message,
+    ingest_external_text,
+    ingest_external_url_draft,
+)
+from hermes_external_signal_bridge import (
+    build_external_signal_bridge,
+    external_bridge_status,
+    format_bridge_digest,
+)
+from hermes_external_intake import (
+    manual_intake_digest,
+    manual_intake_status,
+    manual_intake_text,
+    manual_intake_url,
+)
+from hermes_research_scheduler import (
+    clear_loop_stop,
+    daily_cognition_digest,
+    request_loop_stop,
+    research_loop_status,
+    run_research_loop,
+    run_research_once,
+)
+from hermes_research_scoring import (
+    build_attention_queue,
+    build_frontier_priority,
+    format_priority_digest,
+    research_score_status,
+    score_research_items,
+)
+from hermes_research_scoring_calibration import (
+    build_calibrated_attention_queue,
+    build_priority_distribution,
+    calibrate_research_scores,
+    calibration_status,
+)
+from hermes_research_lifecycle import (
+    format_lifecycle_digest,
+    get_archive_candidates,
+    get_resurrection_candidates,
+    get_stale_candidates,
+    research_lifecycle_status,
+    run_research_lifecycle,
+)
 from hermes_cognition_runtime import (
     build_agent_coordination_summary,
     build_cognition_arbitration_summary,
@@ -1388,6 +1438,637 @@ def cmd_long_horizon_continuity() -> dict:
     return summary
 
 
+def cmd_generate_proposals(max_proposals: int = 3, notify_telegram: bool = False) -> dict:
+    """Generate bounded DRAFT-only proposal candidates."""
+    _section("GENERATE-PROPOSALS")
+    summary = generate_proposals(max_proposals=max_proposals)
+    notification = None
+    if notify_telegram:
+        notification = notify_generated_proposals()
+        summary["telegram_notification"] = notification
+    print(f"  proposal_count        : {summary['proposal_count']}")
+    print(f"  proposal_titles       : {', '.join(summary['proposal_titles']) if summary['proposal_titles'] else 'none'}")
+    print(f"  output_json           : {summary.get('json_path', 'not written')}")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print("  status                : DRAFT only")
+    print("  automatic_approval    : No")
+    print("  replay_execution      : No")
+    return summary
+
+
+def cmd_generate_proposals_fast(
+    max_source_candidates: int = 25,
+    max_proposals: int = 3,
+    notify_telegram: bool = False,
+) -> dict:
+    """Generate DRAFT-only proposals from the fast cognition index."""
+    _section("GENERATE-PROPOSALS-FAST")
+    summary = generate_fast_proposals(
+        max_source_candidates=max_source_candidates,
+        max_proposals=max_proposals,
+    )
+    notification = None
+    if notify_telegram and summary.get("status") == "OK":
+        notification = notify_generated_proposals()
+        summary["telegram_notification"] = notification
+    print(f"  status                : {summary['status']}")
+    print(f"  proposal_count        : {summary['proposal_count']}")
+    print(f"  proposal_titles       : {', '.join(summary['proposal_titles']) if summary['proposal_titles'] else 'none'}")
+    print(f"  source_candidates     : {summary['source_candidate_count']}")
+    print(f"  output_json           : {summary.get('json_path', 'not written')}")
+    print(f"  trace_json            : {summary.get('trace_path', 'not written')}")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print(f"  next_action           : {summary.get('next_action', 'Review generated DRAFT proposals.')}")
+    print("  broad_vault_fallback  : No")
+    print("  automatic_approval    : No")
+    print("  replay_execution      : No")
+    return summary
+
+
+def cmd_proposal_generation_status(use_index: bool = False) -> dict:
+    """Report bounded proposal generation status."""
+    _section("PROPOSAL-GENERATION-STATUS")
+    status = proposal_generation_status(use_index=use_index)
+    print(f"  generated_note_count  : {status['generated_note_count']}")
+    print(f"  latest_proposal_count : {status['latest_proposal_count']}")
+    print(f"  latest_titles         : {', '.join(status['latest_proposal_titles']) if status['latest_proposal_titles'] else 'none'}")
+    print(f"  latest_json_path      : {status['latest_json_path']}")
+    print(f"  use_index             : {'Yes' if status['use_index'] else 'No'}")
+    print(f"  source_candidates     : {status['source_candidate_count']}")
+    print(f"  duplicate_prevention  : {status['duplicate_prevention_enabled']}")
+    print(f"  automatic_approval    : {status['automatic_approval_enabled']}")
+    print(f"  runtime_repo_scanned  : {status['runtime_repo_scanned']}")
+    print(f"  broad_vault_fallback  : {status['broad_vault_scan_fallback_used']}")
+    return status
+
+
+def cmd_proposal_alert_preview() -> dict:
+    """Write a local preview of the generated proposal Telegram alert."""
+    _section("PROPOSAL-ALERT-PREVIEW")
+    status = proposal_alert_preview()
+    print(f"  status                : {status['status']}")
+    print(f"  proposal_count        : {status['proposal_count']}")
+    print(f"  preview_path          : {status['preview_path']}")
+    print("  notification_sent     : No")
+    print("  secrets_printed       : No")
+    print("  advisory_only         : Yes")
+    return status
+
+
+def cmd_notify_generated_proposals() -> dict:
+    """Send a Telegram digest for newly generated proposals if configured."""
+    _section("NOTIFY-GENERATED-PROPOSALS")
+    status = notify_generated_proposals()
+    print(f"  status                : {status['status']}")
+    print(f"  proposal_count        : {status['proposal_count']}")
+    print(f"  preview_path          : {status['preview_path']}")
+    print(f"  notification_sent     : {'Yes' if status['notification_sent'] else 'No'}")
+    print(f"  sent_marker_updated   : {'Yes' if status['sent_marker_updated'] else 'No'}")
+    print(f"  sent_marker_path      : {status['sent_marker_path']}")
+    print("  secrets_printed       : No")
+    print("  advisory_only         : Yes")
+    return status
+
+
+def cmd_cognition_index() -> dict:
+    """Build incremental Obsidian cognition index outputs."""
+    _section("COGNITION-INDEX")
+    summary = build_cognition_index()
+    print(f"  total_files_indexed   : {summary['total_files_indexed']}")
+    print(f"  reindexed_files       : {summary['reindexed_files']}")
+    print(f"  skipped_unchanged     : {summary['skipped_unchanged_files']}")
+    print(f"  output_dir            : {summary['output_dir']}")
+    print("  protected_repo_scanned: No")
+    print("  replay_execution      : No")
+    return summary
+
+
+def cmd_cognition_index_status() -> dict:
+    """Report current fast cognition index status."""
+    _section("COGNITION-INDEX-STATUS")
+    status = cognition_index_status()
+    print(f"  status                : {status['status']}")
+    print(f"  total_files_indexed   : {status['total_files_indexed']}")
+    print(f"  reindexed_files       : {status['reindexed_files']}")
+    print(f"  skipped_unchanged     : {status['skipped_unchanged_files']}")
+    print(f"  output_dir            : {status['output_dir']}")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_cognition_candidates() -> dict:
+    """Print bounded candidate counts from the fast cognition index."""
+    _section("COGNITION-CANDIDATES")
+    candidates = select_cognition_candidates()
+    counts = candidates["candidate_counts"]
+    print(f"  frontiers             : {counts['frontiers']}")
+    print(f"  contradictions        : {counts['contradictions']}")
+    print(f"  proposals             : {counts['proposals']}")
+    print(f"  canonical_entities    : {counts['canonical_entities']}")
+    print(f"  pressure_notes        : {counts['pressure_notes']}")
+    print(f"  generated_proposals   : {counts['generated_proposals']}")
+    print("  authority             : advisory_only")
+    print("  protected_repo_scanned: No")
+    return candidates
+
+
+def cmd_external_ingestion_status() -> dict:
+    """Create/check governed external research ingestion structure."""
+    _section("EXTERNAL-INGESTION-STATUS")
+    status = external_ingestion_status()
+    print(f"  status                : {status['status']}")
+    print(f"  external_root         : {status['external_root']}")
+    print(f"  draft_note_count      : {status['draft_note_count']}")
+    print(f"  queued_url_drafts     : {status['queued_url_draft_count']}")
+    print(f"  queue_status_path     : {status['queue_status_path']}")
+    print("  autonomous_browsing   : No")
+    print("  secrets_printed       : No")
+    return status
+
+
+def cmd_external_ingest_text(source_type: str, title: str, text: str) -> dict:
+    """Ingest manually supplied external text as DRAFT-only research note."""
+    _section("EXTERNAL-INGEST-TEXT")
+    result = ingest_external_text(source_type=source_type, title=title, text=text)
+    print(f"  status                : {result['status']}")
+    print(f"  source_type           : {result['source_type']}")
+    print(f"  note_path             : {result['note_path']}")
+    print(f"  truth_status          : {result['truth_status']}")
+    print(f"  hype_risk             : {result['hype_filter']['risk']}")
+    print("  autonomous_browsing   : No")
+    print("  secrets_printed       : No")
+    return result
+
+
+def cmd_external_ingest_url_draft(source_type: str | None, title: str, url: str) -> dict:
+    """Queue an operator-provided URL without browsing it."""
+    _section("EXTERNAL-INGEST-URL-DRAFT")
+    result = ingest_external_url_draft(source_type=source_type, title=title, url=url)
+    print(f"  status                : {result['status']}")
+    print(f"  source_type           : {result['source_type']}")
+    print(f"  note_path             : {result['note_path']}")
+    print(f"  truth_status          : {result['truth_status']}")
+    print("  autonomous_browsing   : No")
+    print("  secrets_printed       : No")
+    return result
+
+
+def cmd_external_research_digest(notify_telegram: bool = False) -> dict:
+    """Build external research digest and optionally notify Telegram."""
+    _section("EXTERNAL-RESEARCH-DIGEST")
+    digest = build_external_research_digest()
+    notification = None
+    if notify_telegram:
+        notification = send_telegram_notification(digest["digest_message"])
+        digest["telegram_notification"] = notification
+    print(f"  draft_note_count      : {digest['draft_note_count']}")
+    print(f"  digest_path           : {HERMES / 'outputs' / 'external_ingestion' / 'latest_external_digest.json'}")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print("  truth_status          : unverified")
+    print("  autonomous_browsing   : No")
+    return digest
+
+
+def cmd_external_bridge_status() -> dict:
+    """Report external signal bridge status."""
+    _section("EXTERNAL-BRIDGE-STATUS")
+    status = external_bridge_status()
+    print(f"  external_note_count   : {status['external_note_count']}")
+    print(f"  bridge_note_count     : {status['bridge_note_count']}")
+    print(f"  latest_bridge_count   : {status['latest_bridge_count']}")
+    print(f"  latest_proposals      : {status['latest_proposal_count']}")
+    print(f"  bridge_dir            : {status['bridge_dir']}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_external_signal_bridge(create_proposals: bool = False, notify_telegram: bool = False) -> dict:
+    """Bridge external DRAFT notes to internal cognition candidates."""
+    _section("EXTERNAL-SIGNAL-BRIDGE")
+    result = build_external_signal_bridge(create_proposals=create_proposals)
+    notification = None
+    if notify_telegram:
+        notification = send_telegram_notification(format_bridge_digest(result))
+        result["telegram_notification"] = notification
+    print(f"  bridge_count          : {result['bridge_count']}")
+    print(f"  proposals_created     : {len(result['proposals_created'])}")
+    print(f"  hype_filtered_count   : {result['hype_filtered_count']}")
+    print(f"  latest_output         : {HERMES / 'outputs' / 'external_ingestion' / 'latest_bridge_syntheses.json'}")
+    print(f"  create_proposals      : {'Yes' if create_proposals else 'No'}")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 38 — Manual External Intake UX
+# ---------------------------------------------------------------------------
+
+def cmd_external_intake_status() -> dict:
+    """Report manual intake queue status and source registry model."""
+    _section("EXTERNAL-INTAKE-STATUS")
+    status = manual_intake_status()
+    print(f"  manual_intake_dir     : {status['manual_intake_dir']}")
+    print(f"  total_queued_notes    : {status['total_queued_notes']}")
+    print(f"  queued_url_drafts     : {status['queued_url_drafts']}")
+    print(f"  queued_text_notes     : {status['queued_text_notes']}")
+    print(f"  source_statuses       : {', '.join(status['source_statuses'])}")
+    print(f"  no_auto_trust         : {status['no_auto_trust']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_ingestion' / 'manual_intake_status.json'}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_external_intake_url(source_type: str, title: str, url: str) -> dict:
+    """Queue an operator-provided URL as a DRAFT manual intake note. No browsing."""
+    _section("EXTERNAL-INTAKE-URL")
+    result = manual_intake_url(source_type=source_type, title=title, url=url)
+    print(f"  note_path             : {result['note_path']}")
+    print(f"  title                 : {result['title']}")
+    print(f"  source_type           : {result['source_type']}")
+    print(f"  source_registry_status: {result['source_registry_status']}")
+    print(f"  truth_status          : {result['truth_status']}")
+    print(f"  hype_risk             : {result['hype_risk']}")
+    print(f"  extraction_status     : {result['extraction_status']}")
+    print(f"  bridge_status         : {result['bridge_status']}")
+    print(f"  no_autonomous_browsing: {result['no_autonomous_browsing']}")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_external_intake_text(
+    source_type: str,
+    title: str,
+    text: str,
+    bridge_after: bool = False,
+) -> dict:
+    """Ingest operator-supplied text as a DRAFT manual intake note."""
+    _section("EXTERNAL-INTAKE-TEXT")
+    result = manual_intake_text(
+        source_type=source_type,
+        title=title,
+        text=text,
+        bridge_after=bridge_after,
+    )
+    print(f"  note_path             : {result['note_path']}")
+    print(f"  title                 : {result['title']}")
+    print(f"  source_type           : {result['source_type']}")
+    print(f"  source_registry_status: {result['source_registry_status']}")
+    print(f"  truth_status          : {result['truth_status']}")
+    print(f"  hype_risk             : {result['hype_risk']}")
+    print(f"  extraction_status     : {result['extraction_status']}")
+    print(f"  bridge_status         : {result['bridge_status']}")
+    print(f"  bridge_after          : {'Yes' if bridge_after else 'No'}")
+    if bridge_after and result.get("bridge_after_result"):
+        br = result["bridge_after_result"]
+        print(f"  bridge_triggered      : {br.get('bridge_triggered', False)}")
+        print(f"  bridge_count          : {br.get('bridge_count', 0)}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_external_intake_digest(notify_telegram: bool = False) -> dict:
+    """Build digest of queued manual intake notes."""
+    _section("EXTERNAL-INTAKE-DIGEST")
+    digest = manual_intake_digest(notify_telegram=notify_telegram)
+    print(f"  total_queued          : {digest['total_queued']}")
+    print(f"  digest_message        : {digest['digest_message']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_ingestion' / 'latest_manual_intake_digest.json'}")
+    for item in digest.get("recent_items", [])[:5]:
+        print(f"    [{item.get('hype_risk','?')}] {item.get('title','?')} ({item.get('source_type','?')})")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return digest
+
+
+# ---------------------------------------------------------------------------
+# Phase 39 — Scheduled Research Loop + Daily Cognition Digest
+# ---------------------------------------------------------------------------
+
+
+def cmd_research_loop_start(telegram: bool = False, cycle_interval: int = 3600) -> None:
+    """Start the governed bounded research loop (blocking)."""
+    _section("RESEARCH-LOOP-START")
+    print(f"  cycle_interval        : {cycle_interval}s")
+    print(f"  telegram_enabled      : {'Yes' if telegram else 'No'}")
+    print("  autonomous_browsing   : No")
+    print("  trading_authority     : No")
+    print("  replay_authority      : No")
+    print("  Press Ctrl+C to stop the loop.")
+    clear_loop_stop()
+    try:
+        run_research_loop(telegram_enabled=telegram, cycle_interval=cycle_interval)
+    except KeyboardInterrupt:
+        print("\n  [research-loop] Ctrl+C received — stopping.")
+    print("  loop_state            : stopped")
+
+
+def cmd_research_loop_stop() -> None:
+    """Request graceful stop of the research loop."""
+    _section("RESEARCH-LOOP-STOP")
+    request_loop_stop()
+    print("  stop_file_written     : Yes")
+    print("  loop will stop within one tick (~30s)")
+
+
+def cmd_research_loop_status() -> dict:
+    """Report research loop status."""
+    _section("RESEARCH-LOOP-STATUS")
+    status = research_loop_status()
+    print(f"  loop_state            : {status['loop_state']}")
+    print(f"  loop_started_at       : {status['loop_started_at'] or 'not started'}")
+    print(f"  cycle_count           : {status['cycle_count']}")
+    print(f"  last_cycle_at         : {status['last_cycle_at'] or 'none'}")
+    print(f"  total_cycles_recorded : {status['total_cycles_recorded']}")
+    print(f"  last_digest_at        : {status['last_digest_at'] or 'none'}")
+    print(f"  stop_requested        : {status['stop_requested']}")
+    print(f"  status_file           : {status['loop_status_file']}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_research_loop_once(telegram: bool = False) -> dict:
+    """Run one research cycle and return summary."""
+    _section("RESEARCH-LOOP-ONCE")
+    summary = run_research_once(telegram_enabled=telegram)
+    print(f"  cycle_start           : {summary['cycle_start']}")
+    print(f"  cycle_end             : {summary['cycle_end']}")
+    print(f"  stages_run            : {summary['stages_run']}")
+    print(f"  stages_ok             : {summary['stages_ok']}")
+    print(f"  stages_error          : {summary['stages_error']}")
+    for stage_result in summary.get("stage_results", []):
+        stage = stage_result.get("stage", "?")
+        status = stage_result.get("status", "?")
+        print(f"    [{status}] {stage}")
+    print("  autonomous_browsing   : No")
+    print("  trading_authority     : No")
+    print("  replay_authority      : No")
+    return summary
+
+
+def cmd_daily_cognition_digest(notify_telegram: bool = False) -> dict:
+    """Build and optionally send the daily cognition digest."""
+    _section("DAILY-COGNITION-DIGEST")
+    result = daily_cognition_digest(notify_telegram=notify_telegram)
+    print(f"  created_at            : {result['created_at']}")
+    print(f"  digest_hash           : {result['digest_hash']}")
+    print(f"  proposals_count       : {result['digest_data'].get('proposals_count', 0)}")
+    print(f"  external_queued       : {result['digest_data'].get('external_queued', 0)}")
+    print(f"  contradictions        : {result['digest_data'].get('contradiction_count', 0)}")
+    print(f"  frontier_count        : {result['digest_data'].get('frontier_count', 0)}")
+    print(f"  telegram_sent         : {'Yes' if result['telegram_sent'] else 'No'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_loop' / 'latest_digest.json'}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 40 — Research Scoring + Frontier Priority Engine
+# ---------------------------------------------------------------------------
+
+
+def cmd_research_score(notify_telegram: bool = False) -> dict:
+    """Score all research items across four dimensions and write latest_scores.json."""
+    _section("RESEARCH-SCORE")
+    result = score_research_items()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  score_count           : {result['score_count']}")
+    print(f"  P0 (blocking)         : {result['p0_count']}")
+    print(f"  P1 (high pressure)    : {result['p1_count']}")
+    print(f"  P2 (research)         : {result['p2_count']}")
+    print(f"  P3 (watchlist)        : {result['p3_count']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_scoring' / 'latest_scores.json'}")
+    if notify_telegram:
+        try:
+            digest_text = format_priority_digest(result)
+            send_telegram_notification(digest_text)
+            print("  telegram_sent         : Yes")
+        except Exception:
+            print("  telegram_sent         : Error")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_frontier_priority() -> dict:
+    """Build priority-ordered frontier list (P0→P3) and write frontier_priority.json."""
+    _section("FRONTIER-PRIORITY")
+    result = build_frontier_priority()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  frontier_count        : {result['frontier_count']}")
+    print(f"  P0 blocking           : {result['p0_count']}")
+    print(f"  P1 high pressure      : {result['p1_count']}")
+    print(f"  P2 research           : {result['p2_count']}")
+    print(f"  P3 watchlist          : {result['p3_count']}")
+    for item in result.get("p0_blocking", [])[:3]:
+        print(f"    [P0] {item['title']} (score: {item['score']})")
+    for item in result.get("p1_high_pressure", [])[:3]:
+        print(f"    [P1] {item['title']} (score: {item['score']})")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_scoring' / 'frontier_priority.json'}")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_attention_queue(calibrated: bool = False) -> dict:
+    """Build bounded operator attention queue and write operator_attention_queue.json."""
+    if calibrated:
+        _section("ATTENTION-QUEUE (CALIBRATED)")
+        result = build_calibrated_attention_queue()
+        print(f"  generated_at          : {result['generated_at']}")
+        print(f"  queue_size            : {result['queue_size']}")
+        print(f"  p0_items              : {result['summary']['p0_items']}")
+        print(f"  p1_items              : {result['summary']['p1_items']}")
+        print(f"  review_required       : {result['summary'].get('review_required', 0)}")
+        print(f"  blocking              : {result['summary'].get('blocking', 0)}")
+        print(f"  next_action           : {result['next_operator_action'][:80]}")
+        for item in result.get("queue", [])[:5]:
+            why = item.get("why_this_priority", "")[:60]
+            pri = item.get("calibrated_priority", item.get("priority", "?"))
+            score = item.get("raw_score", item.get("score", 0))
+            print(f"    [{pri}] {item['title']} (score: {score}) -- {why}")
+        print(f"  output_file           : {HERMES / 'outputs' / 'research_scoring' / 'calibrated_attention_queue.json'}")
+        print("  broad_vault_scan      : No")
+        print("  protected_repo_scanned: No")
+        return result
+    else:
+        _section("ATTENTION-QUEUE")
+        result = build_attention_queue()
+        print(f"  generated_at          : {result['generated_at']}")
+        print(f"  queue_size            : {result['queue_size']}")
+        print(f"  p0_items              : {result['summary']['p0_items']}")
+        print(f"  p1_items              : {result['summary']['p1_items']}")
+        print(f"  review_required       : {result['summary']['review_required']}")
+        print(f"  blocking              : {result['summary']['blocking']}")
+        print(f"  next_action           : {result['next_operator_action'][:80]}")
+        for item in result.get("queue", [])[:5]:
+            print(f"    [{item['priority']}] {item['title']} (score: {item['score']})")
+        print(f"  output_file           : {HERMES / 'outputs' / 'research_scoring' / 'operator_attention_queue.json'}")
+        print("  broad_vault_scan      : No")
+        print("  protected_repo_scanned: No")
+        return result
+
+
+def cmd_research_score_status() -> dict:
+    """Report research scoring engine status."""
+    _section("RESEARCH-SCORE-STATUS")
+    status = research_score_status()
+    print(f"  scores_generated_at   : {status['scores_generated_at'] or 'not yet run'}")
+    print(f"  score_count           : {status['score_count']}")
+    print(f"  P0/P1/P2/P3           : {status['p0_count']}/{status['p1_count']}/{status['p2_count']}/{status['p3_count']}")
+    print(f"  frontier_priority_cnt : {status['frontier_priority_count']}")
+    print(f"  attention_queue_size  : {status['attention_queue_size']}")
+    print(f"  total_scoring_runs    : {status['total_scoring_runs']}")
+    print(f"  latest_scores_file    : {status['latest_scores_file']}")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_research_score_calibrate() -> dict:
+    """Run calibrated scoring: raised thresholds, P0 gate, caps, dedup, explanations."""
+    _section("RESEARCH-SCORE-CALIBRATE")
+    result = calibrate_research_scores()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  score_count           : {result['score_count']}")
+    print(f"  collapsed_duplicates  : {result['collapsed_duplicates']}")
+    print(f"  p0_count              : {result['p0_count']} (cap: 5)")
+    print(f"  p1_count              : {result['p1_count']} (cap: 15)")
+    print(f"  p2_count              : {result['p2_count']}")
+    print(f"  p3_count              : {result['p3_count']}")
+    print(f"  downgraded_items      : {result['downgraded_items']}")
+    top_p0 = [s for s in result.get("calibrated_items", []) if s.get("calibrated_priority") == "P0"][:5]
+    if top_p0:
+        print("  --- Top P0 items ---")
+        for item in top_p0:
+            print(f"    [P0] {item['title']} (score: {item['raw_score']})")
+            print(f"         {item.get('why_this_priority', '')[:80]}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_scoring' / 'calibrated_scores.json'}")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_research_lifecycle() -> dict:
+    """Classify all research items by lifecycle state and write lifecycle_status.json."""
+    _section("RESEARCH-LIFECYCLE")
+    result = run_research_lifecycle()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  total_items           : {result['total_items']}")
+    print(f"  [New]                 : {result['new_count']}")
+    print(f"  [Active]              : {result['active_count']}")
+    print(f"  [Stale]               : {result['stale_count']}")
+    print(f"  [Archived]            : {result['archived_count']}")
+    print(f"  [Resurrected]         : {result['resurrected_count']}")
+    print(f"  notes_deleted         : No")
+    print(f"  archive_method        : metadata_only")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_lifecycle' / 'lifecycle_status.json'}")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    digest = format_lifecycle_digest(result)
+    print()
+    print(digest)
+    return result
+
+
+def cmd_stale_candidates() -> dict:
+    """List research items in STALE state (inactive >30d)."""
+    _section("STALE-CANDIDATES")
+    result = get_stale_candidates()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  stale_count           : {result['stale_count']}")
+    print(f"  stale_threshold_days  : {result['stale_threshold_days']}")
+    print(f"  archive_threshold_days: {result['archive_threshold_days']}")
+    for c in result.get("candidates", [])[:5]:
+        print(f"    [STALE] {c['title']} (age: {c['age_days']:.0f}d)")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_lifecycle' / 'stale_candidates.json'}")
+    print(f"  notes_deleted         : No")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_archive_candidates() -> dict:
+    """List research items in ARCHIVED state (inactive >90d). Metadata-only — no notes deleted."""
+    _section("ARCHIVE-CANDIDATES")
+    result = get_archive_candidates()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  archive_count         : {result['archive_count']}")
+    print(f"  archive_threshold_days: {result['archive_threshold_days']}")
+    print(f"  archive_method        : {result['governance']['archive_method']}")
+    for c in result.get("candidates", [])[:5]:
+        print(f"    [ARCHIVED] {c['title']} (age: {c['age_days']:.0f}d)")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_lifecycle' / 'archive_candidates.json'}")
+    print(f"  notes_deleted         : No")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_resurrection_candidates() -> dict:
+    """List research items in RESURRECTED state (stale/archived but recently referenced)."""
+    _section("RESURRECTION-CANDIDATES")
+    result = get_resurrection_candidates()
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  resurrection_count    : {result['resurrection_count']}")
+    for c in result.get("candidates", [])[:5]:
+        print(f"    [RESURRECTED] {c['title']} (age: {c['age_days']:.0f}d, frontiers: {c.get('frontier_links', 0)})")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_lifecycle' / 'resurrection_candidates.json'}")
+    print(f"  auto_promotion        : No")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
+def cmd_research_lifecycle_status() -> dict:
+    """Report lifecycle engine status, counts, and output file paths."""
+    _section("RESEARCH-LIFECYCLE-STATUS")
+    status = research_lifecycle_status()
+    print(f"  lifecycle_run_at      : {status['lifecycle_run_at'] or 'not yet run'}")
+    print(f"  total_items           : {status['total_items']}")
+    print(f"  new / active / stale  : {status['new_count']} / {status['active_count']} / {status['stale_count']}")
+    print(f"  archived / resurrected: {status['archived_count']} / {status['resurrected_count']}")
+    print(f"  total_lifecycle_runs  : {status['total_lifecycle_runs']}")
+    print(f"  stale_candidates_file : {status['stale_candidates_file']}")
+    print(f"  archive_candidates_file: {status['archive_candidates_file']}")
+    print(f"  notes_deleted         : No")
+    print(f"  archive_method        : metadata_only")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_priority_distribution() -> dict:
+    """Show priority distribution across all scored items."""
+    _section("PRIORITY-DISTRIBUTION")
+    result = build_priority_distribution()
+    raw = result.get("raw_distribution", {}).get("counts", {})
+    cal = result.get("calibrated_distribution", {}).get("counts", {})
+    noise = result.get("noise_reduction", {})
+    print(f"  generated_at          : {result['generated_at']}")
+    print(f"  --- Raw (Phase 40) ---")
+    print(f"    P0: {raw.get('P0', 0)}  P1: {raw.get('P1', 0)}  P2: {raw.get('P2', 0)}  P3: {raw.get('P3', 0)}")
+    print(f"  --- Calibrated (Phase 41) ---")
+    print(f"    P0: {cal.get('P0', 0)}  P1: {cal.get('P1', 0)}  P2: {cal.get('P2', 0)}  P3: {cal.get('P3', 0)}")
+    print(f"  p0_reduced_by         : {noise.get('p0_reduced_by', 0)}")
+    print(f"  p1_reduced_by         : {noise.get('p1_reduced_by', 0)}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'research_scoring' / 'priority_distribution.json'}")
+    print("  broad_vault_scan      : No")
+    print("  protected_repo_scanned: No")
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -1748,6 +2429,236 @@ def main() -> None:
         help="Summarize long-horizon theory, contradiction, and frontier continuity.",
     )
     parser.add_argument(
+        "--generate-proposals",
+        action="store_true",
+        help="Generate bounded DRAFT-only emergent proposal candidates.",
+    )
+    parser.add_argument(
+        "--generate-proposals-fast",
+        action="store_true",
+        help="Generate DRAFT proposals from fast cognition index candidates only.",
+    )
+    parser.add_argument(
+        "--proposal-generation-status",
+        action="store_true",
+        help="Report generated proposal notes, latest JSON output, and duplicate prevention status.",
+    )
+    parser.add_argument(
+        "--use-index",
+        action="store_true",
+        help="With --proposal-generation-status, report fast index proposal output status.",
+    )
+    parser.add_argument(
+        "--notify-generated-proposals",
+        action="store_true",
+        help="Send a Telegram digest for newly generated proposals if configured. Advisory-only.",
+    )
+    parser.add_argument(
+        "--proposal-alert-preview",
+        action="store_true",
+        help="Write a local Markdown preview of the generated proposal Telegram alert.",
+    )
+    parser.add_argument(
+        "--cognition-index",
+        action="store_true",
+        help="Build incremental Obsidian cognition index outputs. Vault Markdown only.",
+    )
+    parser.add_argument(
+        "--cognition-index-status",
+        action="store_true",
+        help="Report fast cognition index status and cache counters.",
+    )
+    parser.add_argument(
+        "--cognition-candidates",
+        action="store_true",
+        help="Report bounded cognition candidates from the fast index.",
+    )
+    parser.add_argument(
+        "--external-ingestion-status",
+        action="store_true",
+        help="Create/check governed external research ingestion structure and queue status.",
+    )
+    parser.add_argument(
+        "--external-ingest-text",
+        action="store_true",
+        help="Create a DRAFT external research note from manually supplied text.",
+    )
+    parser.add_argument(
+        "--external-ingest-url-draft",
+        action="store_true",
+        help="Create a queued DRAFT note for an operator-provided URL without browsing.",
+    )
+    parser.add_argument(
+        "--external-research-digest",
+        action="store_true",
+        help="Write a concise digest of external research DRAFT notes.",
+    )
+    parser.add_argument(
+        "--external-signal-bridge",
+        action="store_true",
+        help="Bridge external DRAFT notes to internal cognition candidates.",
+    )
+    parser.add_argument(
+        "--external-bridge-status",
+        action="store_true",
+        help="Report external signal bridge outputs and counts.",
+    )
+    parser.add_argument(
+        "--create-proposals",
+        action="store_true",
+        help="With --external-signal-bridge, also create governed DRAFT proposal notes.",
+    )
+    parser.add_argument(
+        "--source-type",
+        choices=["YOUTUBE", "X_THREADS", "GITHUB", "BLOGS", "PAPERS", "POLYMARKET", "CRYPTO_MARKET_STRUCTURE", "INGESTION_QUEUE"],
+        help="Source type for external ingestion commands.",
+    )
+    parser.add_argument(
+        "--title",
+        help="Title for external ingestion commands.",
+    )
+    parser.add_argument(
+        "--text",
+        help="Manual text snippet for --external-ingest-text.",
+    )
+    parser.add_argument(
+        "--url",
+        help="Operator-provided URL for --external-ingest-url-draft or --external-intake-url. Hermes does not browse it.",
+    )
+    # Phase 38 — Manual Intake UX
+    parser.add_argument(
+        "--external-intake-status",
+        action="store_true",
+        help="Report manual intake queue status and source registry model (Phase 38).",
+    )
+    parser.add_argument(
+        "--external-intake-url",
+        action="store_true",
+        help="Queue an operator-provided URL as a DRAFT manual intake note. No browsing. Requires --source-type, --title, --url.",
+    )
+    parser.add_argument(
+        "--external-intake-text",
+        action="store_true",
+        help="Ingest operator-supplied text as a DRAFT manual intake note. Requires --source-type, --title, --text.",
+    )
+    parser.add_argument(
+        "--external-intake-digest",
+        action="store_true",
+        help="Build digest of queued manual intake notes. Use --notify-telegram to send Telegram alert.",
+    )
+    parser.add_argument(
+        "--bridge-after",
+        action="store_true",
+        help="With --external-intake-text, run bridge synthesis after intake note is created. Text-backed signals only.",
+    )
+    # Phase 39 — Scheduled Research Loop
+    parser.add_argument(
+        "--research-loop-start",
+        action="store_true",
+        help="Start the governed bounded research loop (blocking). Research-only, no trading, no replay.",
+    )
+    parser.add_argument(
+        "--research-loop-stop",
+        action="store_true",
+        help="Request graceful stop of a running research loop.",
+    )
+    parser.add_argument(
+        "--research-loop-status",
+        action="store_true",
+        help="Report research loop status, cycle count, and last digest.",
+    )
+    parser.add_argument(
+        "--research-loop-once",
+        action="store_true",
+        help="Run one complete research cycle (all 5 stages) and return summary.",
+    )
+    parser.add_argument(
+        "--daily-cognition-digest",
+        action="store_true",
+        help="Build the daily cognition digest and optionally send via Telegram (--notify-telegram).",
+    )
+    parser.add_argument(
+        "--cycle-interval",
+        type=int,
+        default=3600,
+        help="Cycle interval in seconds for --research-loop-start. Default: 3600 (1 hour).",
+    )
+    # Phase 40 — Research Scoring + Frontier Priority Engine
+    parser.add_argument(
+        "--research-score",
+        action="store_true",
+        help="Score all research items across signal strength, freshness, pressure, and attention dimensions.",
+    )
+    parser.add_argument(
+        "--frontier-priority",
+        action="store_true",
+        help="Build priority-ordered frontier list (P0 blocking → P3 watchlist).",
+    )
+    parser.add_argument(
+        "--attention-queue",
+        action="store_true",
+        help="Build bounded operator attention queue of P0/P1 items requiring review.",
+    )
+    parser.add_argument(
+        "--research-score-status",
+        action="store_true",
+        help="Report research scoring engine status, counts, and output file paths.",
+    )
+    # Phase 41 — Research Scoring Calibration + Noise Reduction
+    parser.add_argument(
+        "--research-score-calibrate",
+        action="store_true",
+        help="Run calibrated scoring with raised thresholds, P0 gate, caps, dedup, and explanations.",
+    )
+    parser.add_argument(
+        "--priority-distribution",
+        action="store_true",
+        help="Show priority distribution and noise level across all scored items.",
+    )
+    parser.add_argument(
+        "--calibrated",
+        action="store_true",
+        help="Use calibrated scoring mode (applies to --attention-queue).",
+    )
+    # Phase 42 — Research Lifecycle Engine
+    parser.add_argument(
+        "--research-lifecycle",
+        action="store_true",
+        help="Classify all research items by lifecycle state (NEW/ACTIVE/STALE/ARCHIVED/RESURRECTED).",
+    )
+    parser.add_argument(
+        "--stale-candidates",
+        action="store_true",
+        help="List research items inactive >30d. No notes deleted.",
+    )
+    parser.add_argument(
+        "--archive-candidates",
+        action="store_true",
+        help="List research items inactive >90d. Archive is metadata-only — no notes deleted.",
+    )
+    parser.add_argument(
+        "--resurrection-candidates",
+        action="store_true",
+        help="List stale/archived items that have been recently referenced again.",
+    )
+    parser.add_argument(
+        "--research-lifecycle-status",
+        action="store_true",
+        help="Report lifecycle engine status, counts, and output file paths.",
+    )
+    parser.add_argument(
+        "--max-generated-proposals",
+        type=int,
+        default=3,
+        help="Maximum proposals to generate with proposal generation commands. Default: 3.",
+    )
+    parser.add_argument(
+        "--max-source-candidates",
+        type=int,
+        default=25,
+        help="Maximum source candidates for --generate-proposals-fast. Default: 25.",
+    )
+    parser.add_argument(
         "--background-runtime",
         action="store_true",
         help=(
@@ -1901,6 +2812,40 @@ def main() -> None:
         args.cognitive_compression,
         args.strategic_routing,
         args.long_horizon_continuity,
+        args.generate_proposals,
+        args.generate_proposals_fast,
+        args.proposal_generation_status,
+        args.notify_generated_proposals,
+        args.proposal_alert_preview,
+        args.cognition_index,
+        args.cognition_index_status,
+        args.cognition_candidates,
+        args.external_ingestion_status,
+        args.external_ingest_text,
+        args.external_ingest_url_draft,
+        args.external_research_digest,
+        args.external_signal_bridge,
+        args.external_bridge_status,
+        args.external_intake_status,
+        args.external_intake_url,
+        args.external_intake_text,
+        args.external_intake_digest,
+        args.research_loop_start,
+        args.research_loop_stop,
+        args.research_loop_status,
+        args.research_loop_once,
+        args.daily_cognition_digest,
+        args.research_score,
+        args.frontier_priority,
+        args.attention_queue,
+        args.research_score_status,
+        args.research_score_calibrate,
+        args.priority_distribution,
+        args.research_lifecycle,
+        args.stale_candidates,
+        args.archive_candidates,
+        args.resurrection_candidates,
+        args.research_lifecycle_status,
         args.background_runtime,
         args.runtime_status,
         args.stop_runtime,
@@ -2108,6 +3053,139 @@ def main() -> None:
 
     if args.long_horizon_continuity:
         cmd_long_horizon_continuity()
+
+    if args.generate_proposals:
+        cmd_generate_proposals(
+            max_proposals=args.max_generated_proposals,
+            notify_telegram=args.notify_telegram,
+        )
+
+    if args.generate_proposals_fast:
+        cmd_generate_proposals_fast(
+            max_source_candidates=args.max_source_candidates,
+            max_proposals=args.max_generated_proposals,
+            notify_telegram=args.notify_telegram,
+        )
+
+    if args.proposal_generation_status:
+        cmd_proposal_generation_status(use_index=args.use_index)
+
+    if args.proposal_alert_preview:
+        cmd_proposal_alert_preview()
+
+    if args.notify_generated_proposals:
+        cmd_notify_generated_proposals()
+
+    if args.cognition_index:
+        cmd_cognition_index()
+
+    if args.cognition_index_status:
+        cmd_cognition_index_status()
+
+    if args.cognition_candidates:
+        cmd_cognition_candidates()
+
+    if args.external_ingestion_status:
+        cmd_external_ingestion_status()
+
+    if args.external_ingest_text:
+        if not args.source_type or not args.title or not args.text:
+            parser.error("--external-ingest-text requires --source-type, --title, and --text")
+        cmd_external_ingest_text(source_type=args.source_type, title=args.title, text=args.text)
+
+    if args.external_ingest_url_draft:
+        if not args.title or not args.url:
+            parser.error("--external-ingest-url-draft requires --title and --url")
+        cmd_external_ingest_url_draft(source_type=args.source_type, title=args.title, url=args.url)
+
+    if args.external_research_digest:
+        cmd_external_research_digest(notify_telegram=args.notify_telegram)
+
+    if args.external_bridge_status:
+        cmd_external_bridge_status()
+
+    if args.external_signal_bridge:
+        cmd_external_signal_bridge(
+            create_proposals=args.create_proposals,
+            notify_telegram=args.notify_telegram,
+        )
+
+    # Phase 38 — Manual External Intake UX
+    if args.external_intake_status:
+        cmd_external_intake_status()
+
+    if args.external_intake_url:
+        if not (args.source_type and args.title and args.url):
+            parser.error("--external-intake-url requires --source-type, --title, and --url")
+        cmd_external_intake_url(source_type=args.source_type, title=args.title, url=args.url)
+
+    if args.external_intake_text:
+        if not (args.source_type and args.title and args.text):
+            parser.error("--external-intake-text requires --source-type, --title, and --text")
+        cmd_external_intake_text(
+            source_type=args.source_type,
+            title=args.title,
+            text=args.text,
+            bridge_after=args.bridge_after,
+        )
+
+    if args.external_intake_digest:
+        cmd_external_intake_digest(notify_telegram=args.notify_telegram)
+
+    # Phase 39 — Scheduled Research Loop
+    if args.research_loop_start:
+        cmd_research_loop_start(
+            telegram=args.notify_telegram,
+            cycle_interval=args.cycle_interval,
+        )
+
+    if args.research_loop_stop:
+        cmd_research_loop_stop()
+
+    if args.research_loop_status:
+        cmd_research_loop_status()
+
+    if args.research_loop_once:
+        cmd_research_loop_once(telegram=args.notify_telegram)
+
+    if args.daily_cognition_digest:
+        cmd_daily_cognition_digest(notify_telegram=args.notify_telegram)
+
+    # Phase 40 — Research Scoring + Frontier Priority Engine
+    if args.research_score:
+        cmd_research_score(notify_telegram=args.notify_telegram)
+
+    if args.frontier_priority:
+        cmd_frontier_priority()
+
+    if args.attention_queue:
+        cmd_attention_queue(calibrated=args.calibrated)
+
+    if args.research_score_status:
+        cmd_research_score_status()
+
+    # Phase 41 — Research Scoring Calibration + Noise Reduction
+    if args.research_score_calibrate:
+        cmd_research_score_calibrate()
+
+    if args.priority_distribution:
+        cmd_priority_distribution()
+
+    # Phase 42 — Research Lifecycle Engine
+    if args.research_lifecycle:
+        cmd_research_lifecycle()
+
+    if args.stale_candidates:
+        cmd_stale_candidates()
+
+    if args.archive_candidates:
+        cmd_archive_candidates()
+
+    if args.resurrection_candidates:
+        cmd_resurrection_candidates()
+
+    if args.research_lifecycle_status:
+        cmd_research_lifecycle_status()
 
     if args.background_runtime:
         cmd_background_runtime(telegram=args.runtime_telegram)

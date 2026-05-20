@@ -77,6 +77,7 @@ Medium. The folder structure is intentionally created from the Phase 2 operator 
 - `38_COGNITIVE_COMPRESSION` - bounded cognition compression and cluster summaries.
 - `39_STRATEGIC_ROUTING` - strategic operator routing, leverage zones, and bottleneck analysis.
 - `40_LONG_HORIZON_CONTINUITY` - theory persistence, contradiction lifespan, and frontier durability.
+- `50_EXTERNAL_RESEARCH` - governed manually curated external research ingestion, source registry, and unverified external weak-signal drafts.
 - `90_MASTER_INDEX` - master indexes and compact state.
 - `99_ARCHIVE` - retired or superseded notes.
 

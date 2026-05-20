@@ -139,7 +139,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Research State Summary
 
-- **Timestamp**: 2026-05-20 09:33:28
+- **Timestamp**: 2026-05-20 13:36:46
 - **phase**: weak-signal replay collection
 - **maturity_score**: 15
 - **fact_count**: 0
@@ -151,7 +151,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Task Queue Summary
 
-- **Timestamp**: 2026-05-20 09:33:28
+- **Timestamp**: 2026-05-20 13:36:47
 - **total_tasks**: 19
 - **ready_tasks**: 14
 - **blocked_tasks**: 3
@@ -448,4 +448,180 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Autonomous truth mutation enabled**: No
 - **Recursive self-improvement enabled**: No
 - **Autonomous governance mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 33A Emergent Proposal Generation Runtime Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 33A - Emergent Proposal Generation Runtime
+- **hermes_runtime_files_created**: `hermes_proposal_generation.py`, `tests/test_emergent_proposal_runtime.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`
+- **generated_proposal_folder**: `obsidian_quant_research_os/18_COGNITION_PROPOSALS/generated`
+- **machine_output**: `hermes_research_worker/outputs/proposals/latest_generated_proposals.json`
+- **commands_added**: `--generate-proposals`, `--proposal-generation-status`, `--max-generated-proposals`
+- **proposal_count_generated**: 3
+- **proposal_titles**: `Replay Continuity Stress Metric`; `Continuity Contradiction Carry-Forward Audit`; `Lifecycle Observability Fracture Review`
+- **proposal_status**: DRAFT only; unverified; weak_signal; operator_review required
+- **generation_controls**: max proposals per run, duplicate title detection, weak-signal thresholding, no automatic approval
+- **duplicate_prevention_status**: Enabled
+- **runtime_repo_scanned**: No
+- **promotion_status**: No FACT promotion; no autonomous approval; no governance mutation
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Autonomous governance mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 33B Generated Proposal Telegram Alerts Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 33B - Beautiful Telegram Research Alerts for Generated Proposals
+- **hermes_runtime_files_created**: `hermes_proposal_alerts.py`, `tests/test_proposal_telegram_alerts.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`
+- **proposal_alert_preview**: `hermes_research_worker/outputs/proposals/latest_proposal_alert_preview.md`
+- **sent_marker_output**: `hermes_research_worker/outputs/proposals/sent_proposal_alerts.json`
+- **commands_added**: `--notify-generated-proposals`, `--proposal-alert-preview`
+- **generate_notify_integration**: `--generate-proposals --notify-telegram`
+- **alert_format**: mobile-scannable digest with title, weak-signal type, why-it-matters, confidence, truth status, pressure, links, action, and advisory footer
+- **proposal_titles_alerted**: `Replay Continuity Stress Metric`; `Continuity Contradiction Carry-Forward Audit`; `Lifecycle Observability Fracture Review`
+- **telegram_send_status**: SENT
+- **spam_prevention_status**: Sent marker enabled; immediate repeat notify returned `NO_NEW_PROPOSALS`
+- **secrets_printed**: No
+- **global_hermes_launcher_status**: Current Codex PowerShell session did not resolve `hermes`; direct `python hermes_worker.py ...` verification succeeded
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Autonomous governance mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 34 Fast Cognition Index Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 34 - Hermes Fast Cognition Index + Incremental Scan Cache
+- **hermes_runtime_files_created**: `hermes_cognition_index.py`, `tests/test_cognition_index_runtime.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`
+- **index_output_folder**: `hermes_research_worker/outputs/cognition_index`
+- **index_outputs**: `cognition_file_index.json`; `entity_link_index.json`; `frontier_candidate_index.json`; `proposal_candidate_index.json`; `scan_summary.json`
+- **commands_added**: `--cognition-index`, `--cognition-index-status`, `--cognition-candidates`
+- **initial_real_index_total_files**: 222
+- **initial_real_reindexed_files**: 222
+- **unchanged_cache_verification**: second scan skipped 222 unchanged files
+- **candidate_counts**: frontiers 40; contradictions 23; proposals 23; canonical_entities 10; pressure_notes 17; generated_proposals 3
+- **incremental_cache_model**: unchanged files are skipped by size and mtime; changed notes are re-read and rehashed
+- **protected_runtime_repo_scanned**: No
+- **promotion_status**: No FACT promotion; no autonomous truth mutation
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Secrets exposed**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 37 External Signal Bridge Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 37 - External Signal to Proposal Bridge + Curated Research Synthesis
+- **hermes_runtime_files_created**: `hermes_external_signal_bridge.py`, `tests/test_external_signal_bridge.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`
+- **bridge_synthesis_note**: `obsidian_quant_research_os/50_EXTERNAL_RESEARCH/INGESTION_QUEUE/bridge_syntheses/BRIDGE-QUEUE_PRIORITY_OBSERVABILITY_FRONTIER-a02a468e74a3.md`
+- **optional_generated_proposal**: `obsidian_quant_research_os/18_COGNITION_PROPOSALS/generated/GEN-EXT-QUEUE_PRIORITY_OBSERVABILITY_FRONTIER.md`
+- **bridge_output_json**: `hermes_research_worker/outputs/external_ingestion/latest_bridge_syntheses.json`
+- **bridge_status_json**: `hermes_research_worker/outputs/external_ingestion/external_bridge_status.json`
+- **commands_added**: `--external-signal-bridge`, `--external-bridge-status`, `--create-proposals` integration for bridge runs
+- **initial_bridge_count**: 1
+- **initial_bridge_title**: `Queue Priority Observability Frontier`
+- **optional_proposals_created**: 1
+- **matched_internal_entities**: `ENTITY_OBSERVABILITY_GAP`; `ENTITY_LIFECYCLE_FRACTURE`; `ENTITY_REPLAY_STARVATION`
+- **matched_frontiers**: `FRONTIER_OBSERVABILITY`; `FRONTIER_LIFECYCLE_TIMING`
+- **hype_filtering_status**: Enabled; HIGH-risk notes are blocked from proposal creation unless explicitly allowed
+- **telegram_bridge_notification_status**: `SENT` when explicitly requested with `--notify-telegram`
+- **autonomous_browsing_enabled**: No
+- **autonomous_source_expansion_enabled**: No
+- **protected_runtime_repo_scanned**: No
+- **promotion_status**: No FACT promotion; no autonomous approval; no governance mutation
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Secrets exposed**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 35 Fast-Index-Powered Proposal Generation Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 35 - Fast-Index-Powered Proposal Generation + Candidate-Guided Synthesis
+- **hermes_runtime_files_modified**: `hermes_proposal_generation.py`, `hermes_worker.py`
+- **hermes_runtime_files_created**: `tests/test_fast_index_proposal_generation.py`
+- **generated_proposal_note**: `obsidian_quant_research_os/18_COGNITION_PROPOSALS/generated/GEN-PROPOSAL_BACKLOG_FRONTIER_STALL_REVIEW.md`
+- **fast_output_json**: `hermes_research_worker/outputs/proposals/latest_fast_generated_proposals.json`
+- **fast_trace_json**: `hermes_research_worker/outputs/proposals/fast_generation_trace.json`
+- **commands_added**: `--generate-proposals-fast`, `--proposal-generation-status --use-index`
+- **fast_source**: Fast Cognition Index candidate files only
+- **initial_fast_proposal_count**: 1
+- **initial_fast_proposal_title**: `Proposal Backlog Frontier Stall Review`
+- **source_candidate_count**: 25
+- **notify_integration_status**: `--generate-proposals-fast --notify-telegram` returned `NO_NEW_PROPOSALS` after duplicate prevention saw the newly created note
+- **duplicate_prevention_status**: Enabled
+- **broad_vault_scan_fallback_used**: No
+- **protected_runtime_repo_scanned**: No
+- **proposal_status**: DRAFT only; unverified; weak_signal; operator_review required
+- **promotion_status**: No FACT promotion; no autonomous approval; no governance mutation
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Secrets exposed**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 36 Governed External Research Ingestion Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 36 - Governed External Research Ingestion Foundation
+- **hermes_runtime_files_created**: `hermes_external_ingestion.py`, `tests/test_external_ingestion_runtime.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`
+- **vault_folder_created**: `obsidian_quant_research_os/50_EXTERNAL_RESEARCH`
+- **external_subfolders_created**: `YOUTUBE`; `X_THREADS`; `GITHUB`; `BLOGS`; `PAPERS`; `POLYMARKET`; `CRYPTO_MARKET_STRUCTURE`; `INGESTION_QUEUE`
+- **governance_docs_created**: `SOURCE_REGISTRY.md`; `EXTERNAL_INGESTION_POLICY.md`; `SOURCE_TRUST_CLASSIFICATION.md`; `EXTERNAL_SIGNAL_SCHEMA.md`; `HYPE_FILTERING_RULES.md`
+- **commands_added**: `--external-ingestion-status`, `--external-ingest-text`, `--external-ingest-url-draft`, `--external-research-digest`
+- **test_ingestion_note**: `obsidian_quant_research_os/50_EXTERNAL_RESEARCH/BLOGS/EXT-TEST_EXTERNAL_SIGNAL-ad479159df8e.md`
+- **external_digest_output**: `hermes_research_worker/outputs/external_ingestion/latest_external_digest.json`
+- **queue_status_output**: `hermes_research_worker/outputs/external_ingestion/ingestion_queue_status.json`
+- **test_note_status**: DRAFT; truth_status unverified; source_scope external; operator_review required
+- **hype_filtering_status**: Enabled; test note risk LOW; suspicious-claim test flags HIGH risk
+- **source_governance_status**: All sources default to UNVERIFIED; no trusted source auto-created
+- **autonomous_browsing_enabled**: No
+- **autonomous_source_expansion_enabled**: No
+- **protected_runtime_repo_scanned**: No
+- **promotion_status**: No FACT promotion; no autonomous truth mutation
+- **Runtime behavior changed**: No
+- **Live behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Secrets exposed**: No
 - **Replay/trading runtime executed**: No
