@@ -139,7 +139,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Research State Summary
 
-- **Timestamp**: 2026-05-20 13:36:46
+- **Timestamp**: 2026-05-21 19:24:44
 - **phase**: weak-signal replay collection
 - **maturity_score**: 15
 - **fact_count**: 0
@@ -151,7 +151,7 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 
 ## Task Queue Summary
 
-- **Timestamp**: 2026-05-20 13:36:47
+- **Timestamp**: 2026-05-21 19:24:44
 - **total_tasks**: 19
 - **ready_tasks**: 14
 - **blocked_tasks**: 3
@@ -528,6 +528,56 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Autonomous trading enabled**: No
 - **Autonomous replay execution enabled**: No
 - **Autonomous truth mutation enabled**: No
+- **Secrets exposed**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 47 Unified Live Runtime Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 47 - Unified Live Runtime + Research Loop Integration
+- **hermes_runtime_files_modified**: `hermes_live_runtime.py`, `hermes_worker.py`, `hermes_web_dashboard.py`, `hermes_research_scheduler.py`, `hermes_dashboard.py`
+- **hermes_runtime_files_created**: `tests/test_unified_live_research_runtime.py`
+- **commands_changed**: `--live` now starts the live runtime, web dashboard, Telegram-enabled runtime support, and governed research loop by default
+- **commands_added**: `--research-cycle-interval`, `--disable-research-loop`
+- **default_research_cycle_interval**: 900 seconds
+- **smoke_test_command**: `python hermes_worker.py --live --telegram --open-browser --research-cycle-interval 60`
+- **smoke_dashboard_status**: localhost dashboard API responded OK at `http://127.0.0.1:8484/api/status`
+- **smoke_research_loop_state**: running during smoke; interval 60 seconds
+- **graceful_shutdown_status**: runtime, research loop, web dashboard, and supervisor stopped without forced termination
+- **dashboard_status_integration**: web API now includes research loop state, cycle interval, last cycle, digest timestamp, attention queue summary, and proposal count
+- **duplicate_loop_prevention_status**: enabled; existing running research loop causes live mode to skip spawning another loop
+- **telegram_status**: `--telegram` is passed safely to the research loop digest path; duplicate digest prevention remains in scheduler
+- **autonomous_browsing_enabled**: No
+- **protected_runtime_repo_scanned**: No
+- **promotion_status**: No FACT promotion; no autonomous truth mutation
+- **Runtime behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
+- **Autonomous trading enabled**: No
+- **Autonomous replay execution enabled**: No
+- **Autonomous truth mutation enabled**: No
+- **Replay/trading runtime executed**: No
+
+## Phase 48 Telegram Digest Formatter Summary
+
+- **Timestamp**: 2026-05-20
+- **phase**: Phase 48 - Beautiful Telegram Digest Formatter + Anti-Spam Cleanup
+- **hermes_runtime_files_created**: `hermes_telegram_formatter.py`, `tests/test_telegram_digest_formatter.py`
+- **hermes_runtime_files_modified**: `hermes_worker.py`, `hermes_notifications.py`, `hermes_background_runtime.py`, `hermes_research_scheduler.py`, `hermes_external_signal_bridge.py`, `hermes_proposal_alerts.py`
+- **commands_added**: `--telegram-preview research-state`; `--telegram-preview daily-digest`; `--telegram-preview proposals`; `--telegram-preview external-bridge`
+- **formatter_status**: research-state + task-frontier now render as one mobile-readable Hermes Research Brief
+- **daily_digest_status**: daily cognition digest now uses card formatting
+- **proposal_alert_status**: generated proposal alerts route through card formatter
+- **external_bridge_alert_status**: external bridge alerts route through card formatter
+- **anti_spam_status**: duplicate research summaries are suppressed by message hash; repeated changed summaries are rate-limited
+- **preview_outputs**: `hermes_research_worker/outputs/telegram/latest_research_state_preview.md`; `latest_daily_digest_preview.md`; `latest_proposals_preview.md`; `latest_external_bridge_preview.md`
+- **telegram_send_status**: configured Telegram send returned `SENT`; immediate duplicate returned `SUPPRESSED_DUPLICATE`
+- **raw_dump_cleanup_status**: no `key=value` research/task summary dumps in Telegram card path
+- **Runtime behavior changed**: No
+- **Trading runtime modified**: No
+- **Replay logic modified**: No
+- **Runtime repo modified**: No
 - **Secrets exposed**: No
 - **Replay/trading runtime executed**: No
 

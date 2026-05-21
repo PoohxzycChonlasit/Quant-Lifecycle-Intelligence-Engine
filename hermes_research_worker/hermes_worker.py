@@ -12,6 +12,7 @@ It does not call models, run Telegram, perform live trading, or scan the vault b
 
 import argparse
 import datetime
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -53,11 +54,20 @@ from hermes_ollama import ollama_status
 from hermes_telegram import send_telegram_notification, telegram_chat_id_help, telegram_setup_status, telegram_status
 from hermes_startup_runtime import run_governed_startup
 from hermes_notifications import (
+    build_research_brief_message,
     build_contradiction_advisory_message,
     build_research_state_message,
     build_stale_state_warning,
     build_startup_summary_message,
     build_task_frontier_message,
+)
+from hermes_telegram_formatter import (
+    anti_spam_decision,
+    ensure_utf8_stdout,
+    format_daily_digest_card,
+    format_external_bridge_card,
+    format_proposal_cards,
+    write_telegram_preview,
 )
 from hermes_background_runtime import (
     request_stop,
@@ -87,6 +97,48 @@ from hermes_external_intake import (
     manual_intake_status,
     manual_intake_text,
     manual_intake_url,
+)
+from hermes_curated_learning import (
+    add_curated_source,
+    curated_generate_proposals,
+    curated_learning_digest,
+    curated_learning_review,
+    curated_learning_status,
+)
+from hermes_external_watchlist import (
+    add_watchlist_query,
+    watchlist_noise_status,
+    watchlist_status,
+    watchlist_summary,
+)
+from hermes_external_discovery import (
+    add_rss_feed,
+    approve_rss_feed,
+    build_discovery_digest,
+    build_rss_discovery_digest,
+    discovery_provider_status,
+    reject_rss_feed,
+    real_provider_status,
+    rss_feed_candidates,
+    rss_feed_status,
+    run_rss_discovery,
+    run_real_discovery,
+    run_mock_discovery,
+)
+from hermes_discovery_bridge import (
+    build_discovery_bridge,
+    discovery_bridge_status,
+    format_discovery_bridge_digest,
+)
+from hermes_novel_synthesis import (
+    build_novel_synthesis,
+    format_synthesis_telegram_digest,
+    novel_synthesis_status,
+)
+from hermes_synthesis_observatory import (
+    build_frontier_explanations,
+    format_observatory_telegram_digest,
+    observatory_status,
 )
 from hermes_research_scheduler import (
     clear_loop_stop,
@@ -922,6 +974,11 @@ def cmd_live(
     dashboard_only: bool = False,
     web_port: int = WEB_DEFAULT_PORT,
     open_browser: bool = False,
+    research_cycle_interval: int = 900,
+    disable_research_loop: bool = False,
+    enable_watchlist_loop: bool = True,
+    watchlist_loop_provider: str = "MOCK",
+    watchlist_loop_create_proposals: bool = False,
 ) -> None:
     """Start the unified Hermes live runtime stack (single command)."""
     _section("HERMES LIVE RUNTIME")
@@ -935,6 +992,11 @@ def cmd_live(
         headless=headless,
         web_port=web_port,
         open_browser=open_browser,
+        research_loop_enabled=not disable_research_loop,
+        research_cycle_interval=research_cycle_interval,
+        watchlist_loop_enabled=enable_watchlist_loop,
+        watchlist_loop_provider=watchlist_loop_provider,
+        watchlist_loop_create_proposals=watchlist_loop_create_proposals,
     )
 
 
@@ -1011,9 +1073,15 @@ def _summary_message(kind: str) -> str:
         startup = run_governed_startup(refresh_dashboards=False, notify=False, model_probe=True)
         return build_startup_summary_message(startup)
     if kind == "research-state":
-        return build_research_state_message(run_research_state(write_outputs=False))
+        return build_research_brief_message(
+            run_research_state(write_outputs=False),
+            run_task_queue(write_outputs=False),
+        )
     if kind == "task-frontier":
-        return build_task_frontier_message(run_task_queue(write_outputs=False))
+        return build_research_brief_message(
+            run_research_state(write_outputs=False),
+            run_task_queue(write_outputs=False),
+        )
     if kind == "stale-state":
         return str(build_stale_state_warning()["message"])
     if kind == "contradiction":
@@ -1025,14 +1093,62 @@ def cmd_notify_summary(kind: str) -> dict:
     """Send a governed Telegram summary when configured; otherwise report safely."""
     _section("NOTIFY-SUMMARY")
     message = _summary_message(kind)
-    result = send_telegram_notification(message)
+    anti_spam = anti_spam_decision(kind, message)
+    if anti_spam["should_send"]:
+        result = send_telegram_notification(message)
+    else:
+        result = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
     print(f"  summary_kind      : {kind}")
     print(f"  notification      : {result['status']}")
     print(f"  notification_sent : {'Yes' if result.get('notification_sent') else 'No'}")
+    print(f"  anti_spam         : {anti_spam['status']}")
     print("  secrets_printed   : No")
     print("  runtime_authority : No")
     print("  replay_executed   : No")
-    return {"kind": kind, "notification": result}
+    return {"kind": kind, "notification": result, "anti_spam": anti_spam, "secrets_printed": False}
+
+
+def _load_json_file(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _telegram_preview_message(kind: str) -> str:
+    if kind == "research-state":
+        return build_research_brief_message(
+            run_research_state(write_outputs=False),
+            run_task_queue(write_outputs=False),
+        )
+    if kind == "daily-digest":
+        result = daily_cognition_digest(notify_telegram=False)
+        return format_daily_digest_card(result.get("digest_data", {}))
+    if kind == "proposals":
+        payload = _load_json_file(HERMES / "outputs" / "proposals" / "latest_generated_proposals.json")
+        proposals = payload.get("proposals", [])
+        return format_proposal_cards(proposals if isinstance(proposals, list) else [])
+    if kind == "external-bridge":
+        payload = _load_json_file(HERMES / "outputs" / "external_ingestion" / "latest_bridge_syntheses.json")
+        return format_external_bridge_card(payload)
+    raise ValueError(f"Unsupported Telegram preview kind: {kind}")
+
+
+def cmd_telegram_preview(kind: str) -> dict:
+    """Write and print a beautiful Telegram preview without sending."""
+    _section("TELEGRAM-PREVIEW")
+    ensure_utf8_stdout()
+    message = _telegram_preview_message(kind)
+    preview = write_telegram_preview(kind, message)
+    print(message)
+    print()
+    print(f"  preview_kind      : {kind}")
+    print(f"  preview_path      : {preview['preview_path']}")
+    print("  notification_sent : No")
+    print("  secrets_printed   : No")
+    return preview
 
 
 def cmd_startup_report(model_probe: bool = True) -> dict:
@@ -1755,7 +1871,322 @@ def cmd_external_intake_digest(notify_telegram: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def cmd_research_loop_start(telegram: bool = False, cycle_interval: int = 3600) -> None:
+def cmd_curated_learning_status() -> dict:
+    _section("CURATED-LEARNING-STATUS")
+    status = curated_learning_status()
+    print(f"  status                : {status['status']}")
+    print(f"  source_count          : {status['source_count']}")
+    print(f"  trust_default         : {status['trust_status_default']}")
+    print(f"  auto_trust_enabled    : {'Yes' if status['auto_trust_enabled'] else 'No'}")
+    print(f"  autonomous_browsing   : {'Yes' if status['autonomous_browsing_enabled'] else 'No'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'curated_learning' / 'curated_learning_status.json'}")
+    return status
+
+
+def cmd_curated_add_source(source_type: str, title: str) -> dict:
+    _section("CURATED-ADD-SOURCE")
+    result = add_curated_source(source_type=source_type, title=title)
+    print(f"  status                : {result['status']}")
+    print(f"  source_type           : {result['source_type']}")
+    print(f"  title                 : {result['title']}")
+    print(f"  trust_status          : {result['trust_status']}")
+    print(f"  review_required       : {'Yes' if result['review_required'] else 'No'}")
+    print(f"  duplicate_skipped     : {'Yes' if result['duplicate_skipped'] else 'No'}")
+    print(f"  note_path             : {result['note_path']}")
+    print("  autonomous_browsing   : No")
+    return result
+
+
+def cmd_curated_learning_digest() -> dict:
+    _section("CURATED-LEARNING-DIGEST")
+    ensure_utf8_stdout()
+    digest = curated_learning_digest()
+    print(digest["telegram_preview"])
+    print()
+    print(f"  source_count          : {digest['source_count']}")
+    print(f"  proposal_count        : {digest['proposal_count']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'curated_learning' / 'latest_curated_learning_digest.json'}")
+    print("  autonomous_browsing   : No")
+    return digest
+
+
+def cmd_curated_learning_review() -> dict:
+    _section("CURATED-LEARNING-REVIEW")
+    review = curated_learning_review()
+    print(f"  review_count          : {review['review_count']}")
+    print(f"  no_auto_trust         : {'Yes' if review['no_auto_trust'] else 'No'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'curated_learning' / 'curated_learning_review.json'}")
+    print("  operator_review       : required")
+    return review
+
+
+def cmd_curated_generate_proposals() -> dict:
+    _section("CURATED-GENERATE-PROPOSALS")
+    result = curated_generate_proposals()
+    print(f"  proposal_count        : {result['proposal_count']}")
+    for proposal in result["proposals"]:
+        print(f"    - {proposal['title']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'curated_learning' / 'curated_learning_proposals.json'}")
+    print("  status                : DRAFT only")
+    print("  autonomous_browsing   : No")
+    return result
+
+
+def cmd_watchlist_status() -> dict:
+    _section("WATCHLIST-STATUS")
+    status = watchlist_status()
+    print(f"  status                : {status['status']}")
+    print(f"  query_count           : {status['query_count']}")
+    print(f"  P0/P1/P2              : {status['priority_distribution'].get('P0', 0)}/{status['priority_distribution'].get('P1', 0)}/{status['priority_distribution'].get('P2', 0)}")
+    print(f"  noise_filter_count    : {status['noise_filter_count']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'watchlist_status.json'}")
+    print("  autonomous_browsing   : No")
+    return status
+
+
+def cmd_watchlist_add_query(priority: str, category: str, query: str) -> dict:
+    _section("WATCHLIST-ADD-QUERY")
+    result = add_watchlist_query(priority=priority, category=category, query=query)
+    print(f"  status                : {result['status']}")
+    print(f"  priority              : {result['priority']}")
+    print(f"  category              : {result['category']}")
+    print(f"  query                 : {result['query']}")
+    print(f"  trust                 : {result['trust']}")
+    print(f"  truth                 : {result['truth']}")
+    print(f"  confidence            : {result['confidence']}")
+    print(f"  operator_review       : {result['operator_review']}")
+    print(f"  duplicate_skipped     : {'Yes' if result['duplicate_skipped'] else 'No'}")
+    print(f"  noise_blocked         : {'Yes' if result['noise_blocked'] else 'No'}")
+    print("  autonomous_browsing   : No")
+    return result
+
+
+def cmd_watchlist_summary() -> dict:
+    _section("WATCHLIST-SUMMARY")
+    summary = watchlist_summary()
+    distribution = summary["priority_distribution"]
+    print(f"  query_count           : {summary['query_count']}")
+    print(f"  P0/P1/P2              : {distribution.get('P0', 0)}/{distribution.get('P1', 0)}/{distribution.get('P2', 0)}")
+    print(f"  categories            : {len(summary['category_distribution'])}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'query_priority_summary.json'}")
+    print("  auto_trust            : No")
+    print("  auto_fact             : No")
+    print("  auto_proposal         : No")
+    print("  autonomous_browsing   : No")
+    return summary
+
+
+def cmd_watchlist_noise_status() -> dict:
+    _section("WATCHLIST-NOISE-STATUS")
+    status = watchlist_noise_status()
+    print(f"  blocked_terms         : {status['blocked_term_count']}")
+    for term in status["blocked_terms"]:
+        print(f"    - {term}")
+    print("  autonomous_browsing   : No")
+    return status
+
+
+def cmd_discovery_provider_status() -> dict:
+    _section("DISCOVERY-PROVIDER-STATUS")
+    status = discovery_provider_status()
+    real_status = real_provider_status()
+    print(f"  status                : {status['status']}")
+    print(f"  active_provider       : {status['active_provider']}")
+    print(f"  supported_sources     : {', '.join(status['supported_source_types'])}")
+    print(f"  github_provider       : {real_status['github_provider']}")
+    print(f"  rss_provider          : {real_status['rss_provider']}")
+    print(f"  real_web_requests     : {'Yes' if status['real_web_requests_enabled'] else 'No'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'provider_status.json'}")
+    print("  autonomous_browsing   : No")
+    return status
+
+
+def cmd_watchlist_discover_mock(priority: str | None = None) -> dict:
+    _section("WATCHLIST-DISCOVER-MOCK")
+    summary = run_mock_discovery(priority=priority)
+    print(f"  provider              : {summary['provider']}")
+    print(f"  priority_filter       : {summary['priority_filter'] or 'ALL'}")
+    print(f"  candidate_count       : {summary['candidate_count']}")
+    print(f"  blocked_by_noise      : {summary['blocked_by_noise_filter']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'latest_discovery_candidates.json'}")
+    print("  real_web_requests     : No")
+    print("  autonomous_browsing   : No")
+    return summary
+
+
+def cmd_watchlist_discovery_digest(notify_telegram: bool = False) -> dict:
+    _section("WATCHLIST-DISCOVERY-DIGEST")
+    ensure_utf8_stdout()
+    digest = build_discovery_digest()
+    notification = None
+    if notify_telegram:
+        notification = send_telegram_notification(digest["digest_message"])
+        digest["telegram_notification"] = notification
+    print(digest["digest_message"])
+    print()
+    print(f"  candidate_count       : {digest['candidate_count']}")
+    print(f"  blocked_by_noise      : {digest['blocked_by_noise_filter']}")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'latest_discovery_digest.json'}")
+    print("  real_web_requests     : No")
+    print("  autonomous_browsing   : No")
+    return digest
+
+
+def cmd_discovery_bridge_status() -> dict:
+    _section("DISCOVERY-BRIDGE-STATUS")
+    status = discovery_bridge_status()
+    print(f"  discovery_candidates  : {status['discovery_candidate_count']}")
+    print(f"  bridge_note_count     : {status['bridge_note_count']}")
+    print(f"  latest_bridged        : {status['latest_candidates_bridged']}")
+    print(f"  latest_proposals      : {status['latest_proposals_created']}")
+    print(f"  bridge_dir            : {status['bridge_dir']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'discovery_bridge_status.json'}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    return status
+
+
+def cmd_discovery_bridge(create_proposals: bool = False, notify_telegram: bool = False) -> dict:
+    _section("DISCOVERY-BRIDGE")
+    result = build_discovery_bridge(create_proposals=create_proposals)
+    notification = None
+    if notify_telegram:
+        notification = send_telegram_notification(format_discovery_bridge_digest(result))
+        result["telegram_notification"] = notification
+    print(f"  candidates_loaded     : {result['candidates_loaded']}")
+    print(f"  candidates_bridged    : {result['candidates_bridged']}")
+    print(f"  proposals_created     : {result['proposals_created_count']}")
+    print(f"  duplicates_skipped    : {result['duplicates_skipped']}")
+    print(f"  noise_blocked         : {result['noise_blocked_from_proposals']}")
+    print(f"  latest_output         : {HERMES / 'outputs' / 'external_watchlist' / 'latest_discovery_bridge.json'}")
+    print(f"  create_proposals      : {'Yes' if create_proposals else 'No'}")
+    print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    print("  replay_execution      : No")
+    return result
+
+
+def cmd_watchlist_discover_real(provider: str, priority: str | None = None) -> dict:
+    _section("WATCHLIST-DISCOVER-REAL")
+    summary = run_real_discovery(provider_name=provider, priority=priority)
+    print(f"  provider              : {summary['provider']}")
+    print(f"  status                : {summary['status']}")
+    print(f"  priority_filter       : {summary['priority_filter'] or 'ALL'}")
+    print(f"  candidate_count       : {summary['candidate_count']}")
+    print(f"  blocked_by_noise      : {summary['blocked_by_noise_filter']}")
+    print(f"  network_statuses      : {', '.join(summary['network_statuses']) if summary['network_statuses'] else 'NONE'}")
+    output_name = "latest_github_discovery.json" if provider.upper() == "GITHUB" else "latest_rss_discovery.json"
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / output_name}")
+    print("  explicit_operator_run : Yes")
+    print("  x_twitter_scraping    : No")
+    print("  youtube_scraping      : No")
+    print("  browser_automation    : No")
+    return summary
+
+
+def cmd_rss_feed_status() -> dict:
+    _section("RSS-FEED-STATUS")
+    status = rss_feed_status()
+    print(f"  status                : {status['status']}")
+    print(f"  feed_count            : {status['feed_count']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'rss_feed_status.json'}")
+    print("  arbitrary_url_crawl   : No")
+    print("  html_scraping         : No")
+    return status
+
+
+def cmd_rss_add_feed(name: str, url: str, category: str) -> dict:
+    _section("RSS-ADD-FEED")
+    result = add_rss_feed(name=name, url=url, category=category)
+    print(f"  status                : {result['status']}")
+    print(f"  name                  : {result['name']}")
+    print(f"  url                   : {result['url']}")
+    print(f"  category              : {result['category']}")
+    print(f"  trust_status          : {result['trust_status']}")
+    print(f"  truth_status          : {result['truth_status']}")
+    print(f"  operator_review       : {result['operator_review']}")
+    print(f"  duplicate_skipped     : {'Yes' if result['duplicate_skipped'] else 'No'}")
+    print("  auto_trust            : No")
+    return result
+
+
+def cmd_rss_discover() -> dict:
+    _section("RSS-DISCOVER")
+    summary = run_rss_discovery()
+    print(f"  status                : {summary['status']}")
+    print(f"  candidate_count       : {summary['candidate_count']}")
+    print(f"  blocked_by_noise      : {summary['blocked_by_noise_filter']}")
+    print(f"  network_statuses      : {', '.join(summary['network_statuses']) if summary['network_statuses'] else 'NONE'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'latest_rss_discovery.json'}")
+    print("  registry_only         : Yes")
+    print("  arbitrary_url_crawl   : No")
+    return summary
+
+
+def cmd_rss_discovery_digest() -> dict:
+    _section("RSS-DISCOVERY-DIGEST")
+    ensure_utf8_stdout()
+    digest = build_rss_discovery_digest()
+    print(digest["digest_message"])
+    print()
+    print(f"  candidate_count       : {digest['candidate_count']}")
+    print(f"  blocked_by_noise      : {digest['blocked_by_noise_filter']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'latest_rss_discovery_digest.json'}")
+    print("  advisory_only         : Yes")
+    return digest
+
+
+def cmd_rss_feed_candidates() -> dict:
+    _section("RSS-FEED-CANDIDATES")
+    result = rss_feed_candidates()
+    print(f"  candidate_count       : {result['candidate_count']}")
+    for item in result["candidates"][:8]:
+        print(f"    - {item['name']} [{item['category']}] {item['review_status']}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'rss_feed_candidates.json'}")
+    print("  network_fetch         : No")
+    print("  autonomous_approval   : No")
+    return result
+
+
+def cmd_rss_approve_feed(name: str) -> dict:
+    _section("RSS-APPROVE-FEED")
+    result = approve_rss_feed(name=name)
+    print(f"  status                : {result['status']}")
+    print(f"  name                  : {result.get('name', name)}")
+    if result.get("url"):
+        print(f"  url                   : {result['url']}")
+    if result.get("reason"):
+        print(f"  reason                : {result['reason']}")
+    print(f"  duplicate_skipped     : {'Yes' if result.get('duplicate_skipped') else 'No'}")
+    print("  network_fetch         : No")
+    print("  autonomous_approval   : No")
+    return result
+
+
+def cmd_rss_reject_feed(name: str, reason: str) -> dict:
+    _section("RSS-REJECT-FEED")
+    result = reject_rss_feed(name=name, reason=reason)
+    print(f"  status                : {result['status']}")
+    print(f"  name                  : {result['name']}")
+    print(f"  reason                : {result['reason']}")
+    print(f"  duplicate_skipped     : {'Yes' if result.get('duplicate_skipped') else 'No'}")
+    print(f"  output_file           : {HERMES / 'outputs' / 'external_watchlist' / 'rss_feed_approval_status.json'}")
+    print("  network_fetch         : No")
+    print("  autonomous_approval   : No")
+    return result
+
+
+def cmd_research_loop_start(
+    telegram: bool = False,
+    cycle_interval: int = 3600,
+    watchlist_loop_enabled: bool = True,
+    watchlist_loop_provider: str = "MOCK",
+    watchlist_loop_create_proposals: bool = False,
+) -> None:
     """Start the governed bounded research loop (blocking)."""
     _section("RESEARCH-LOOP-START")
     print(f"  cycle_interval        : {cycle_interval}s")
@@ -1766,7 +2197,13 @@ def cmd_research_loop_start(telegram: bool = False, cycle_interval: int = 3600) 
     print("  Press Ctrl+C to stop the loop.")
     clear_loop_stop()
     try:
-        run_research_loop(telegram_enabled=telegram, cycle_interval=cycle_interval)
+        run_research_loop(
+            telegram_enabled=telegram,
+            cycle_interval=cycle_interval,
+            watchlist_loop_enabled=watchlist_loop_enabled,
+            watchlist_loop_provider=watchlist_loop_provider,
+            watchlist_loop_create_proposals=watchlist_loop_create_proposals,
+        )
     except KeyboardInterrupt:
         print("\n  [research-loop] Ctrl+C received — stopping.")
     print("  loop_state            : stopped")
@@ -1790,6 +2227,11 @@ def cmd_research_loop_status() -> dict:
     print(f"  last_cycle_at         : {status['last_cycle_at'] or 'none'}")
     print(f"  total_cycles_recorded : {status['total_cycles_recorded']}")
     print(f"  last_digest_at        : {status['last_digest_at'] or 'none'}")
+    watchlist = status.get("watchlist_loop", {})
+    print(f"  watchlist_provider    : {watchlist.get('provider', 'MOCK')}")
+    print(f"  watchlist_candidates  : {watchlist.get('candidates_discovered', 0)}")
+    print(f"  watchlist_bridged     : {watchlist.get('candidates_bridged', 0)}")
+    print(f"  watchlist_proposals   : {watchlist.get('proposals_created', 0)}")
     print(f"  stop_requested        : {status['stop_requested']}")
     print(f"  status_file           : {status['loop_status_file']}")
     print("  autonomous_browsing   : No")
@@ -1797,10 +2239,20 @@ def cmd_research_loop_status() -> dict:
     return status
 
 
-def cmd_research_loop_once(telegram: bool = False) -> dict:
+def cmd_research_loop_once(
+    telegram: bool = False,
+    watchlist_loop_enabled: bool = True,
+    watchlist_loop_provider: str = "MOCK",
+    watchlist_loop_create_proposals: bool = False,
+) -> dict:
     """Run one research cycle and return summary."""
     _section("RESEARCH-LOOP-ONCE")
-    summary = run_research_once(telegram_enabled=telegram)
+    summary = run_research_once(
+        telegram_enabled=telegram,
+        watchlist_loop_enabled=watchlist_loop_enabled,
+        watchlist_loop_provider=watchlist_loop_provider,
+        watchlist_loop_create_proposals=watchlist_loop_create_proposals,
+    )
     print(f"  cycle_start           : {summary['cycle_start']}")
     print(f"  cycle_end             : {summary['cycle_end']}")
     print(f"  stages_run            : {summary['stages_run']}")
@@ -1810,6 +2262,8 @@ def cmd_research_loop_once(telegram: bool = False) -> dict:
         stage = stage_result.get("stage", "?")
         status = stage_result.get("status", "?")
         print(f"    [{status}] {stage}")
+        if stage == "watchlist_discovery_bridge":
+            print(f"      provider={stage_result.get('provider', 'MOCK')} candidates={stage_result.get('candidates_discovered', 0)} bridged={stage_result.get('candidates_bridged', 0)} proposals={stage_result.get('proposals_created', 0)}")
     print("  autonomous_browsing   : No")
     print("  trading_authority     : No")
     print("  replay_authority      : No")
@@ -1826,6 +2280,11 @@ def cmd_daily_cognition_digest(notify_telegram: bool = False) -> dict:
     print(f"  external_queued       : {result['digest_data'].get('external_queued', 0)}")
     print(f"  contradictions        : {result['digest_data'].get('contradiction_count', 0)}")
     print(f"  frontier_count        : {result['digest_data'].get('frontier_count', 0)}")
+    watchlist = result["digest_data"].get("watchlist_discovery", {})
+    print(f"  watchlist_provider    : {watchlist.get('provider', 'MOCK')}")
+    print(f"  watchlist_candidates  : {watchlist.get('candidates', 0)}")
+    print(f"  watchlist_bridged     : {watchlist.get('bridged', 0)}")
+    print(f"  watchlist_proposals   : {watchlist.get('proposals', 0)}")
     print(f"  telegram_sent         : {'Yes' if result['telegram_sent'] else 'No'}")
     print(f"  output_file           : {HERMES / 'outputs' / 'research_loop' / 'latest_digest.json'}")
     print("  autonomous_browsing   : No")
@@ -2070,6 +2529,139 @@ def cmd_priority_distribution() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Phase 52 — Novel Synthesis Engine
+# ---------------------------------------------------------------------------
+
+def cmd_novel_synthesis_status() -> dict:
+    """Check novel synthesis engine structure and output status."""
+    _section("NOVEL-SYNTHESIS-STATUS")
+    status = novel_synthesis_status()
+    print(f"  status                  : {status['status']}")
+    print(f"  novel_synthesis_dir     : {status['novel_synthesis_dir']}")
+    print(f"  emergent_frontiers_dir  : {status['emergent_frontiers_dir']}")
+    print(f"  novel_synthesis_notes   : {status['novel_synthesis_note_count']}")
+    print(f"  emergent_frontier_notes : {status['emergent_frontier_note_count']}")
+    print(f"  latest_synthesis_count  : {status['latest_synthesis_count']}")
+    print(f"  latest_frontier_count   : {status['latest_frontier_count']}")
+    print(f"  registry_size           : {status['registry_size']}")
+    print(f"  min_source_count        : {status['governance']['min_source_count']}")
+    print(f"  max_frontiers_per_run   : {status['governance']['max_frontiers_per_run']}")
+    print(f"  duplicate_prevention    : {status['governance']['duplicate_prevention']}")
+    print(f"  output_dir              : {HERMES / 'outputs' / 'novel_synthesis'}")
+    print("  truth_promotion         : No")
+    print("  autonomous_trading      : No")
+    print("  replay_execution        : No")
+    print("  protected_repo_scanned  : No")
+    return status
+
+
+def cmd_novel_synthesis(
+    create_frontiers: bool = False,
+    create_proposals: bool = False,
+    notify_telegram: bool = False,
+) -> dict:
+    """Run multi-source novel synthesis pipeline. DRAFT only."""
+    _section("NOVEL-SYNTHESIS")
+    result = build_novel_synthesis(
+        create_frontiers=create_frontiers,
+        create_proposals=create_proposals,
+    )
+    notification = None
+    if notify_telegram:
+        digest_msg = format_synthesis_telegram_digest(result)
+        notification = send_telegram_notification(digest_msg)
+        result["telegram_notification"] = notification
+    print(f"  generated_at            : {result['generated_at']}")
+    print(f"  total_sources_merged    : {result['total_sources_merged']}")
+    print(f"  source_type_counts      : {result.get('source_type_counts', {})}")
+    print(f"  synthesis_count         : {result['synthesis_count']}")
+    print(f"  new_synthesis_count     : {result['new_synthesis_count']}")
+    print(f"  duplicates_skipped      : {result['duplicates_skipped']}")
+    print(f"  frontier_count          : {result['frontier_count']}")
+    print(f"  proposal_count          : {result['proposal_count']}")
+    print(f"  create_frontiers        : {'Yes' if create_frontiers else 'No'}")
+    print(f"  create_proposals        : {'Yes' if create_proposals else 'No'}")
+    print(f"  notify_telegram         : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status     : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    top = result.get("top_syntheses", [])
+    if top:
+        print("  top_syntheses:")
+        for synth in top[:3]:
+            themes = " + ".join(synth.get("shared_themes", [])[:2])
+            print(f"    [{synth['source_count']} sources] {synth['title']}")
+            print(f"      {themes} -> {synth.get('hypothesis', '')[:70]}")
+    print(f"  output_dir              : {HERMES / 'outputs' / 'novel_synthesis'}")
+    print("  truth_status            : unverified (all outputs)")
+    print("  confidence              : weak_signal (all outputs)")
+    print("  operator_review         : required (all outputs)")
+    print("  truth_promotion         : No")
+    print("  autonomous_trading      : No")
+    print("  replay_execution        : No")
+    print("  protected_repo_scanned  : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 52A — Synthesis Observatory
+# ---------------------------------------------------------------------------
+
+def cmd_synthesis_observatory_status() -> dict:
+    """Check synthesis observatory output structure. No writes."""
+    _section("SYNTHESIS-OBSERVATORY-STATUS")
+    status = observatory_status()
+    print(f"  status                            : {status['status']}")
+    print(f"  output_dir                        : {status['output_dir']}")
+    print(f"  synthesis_candidates_available    : {status['synthesis_candidates_available']}")
+    print(f"  explanations_built                : {status['explanations_built']}")
+    print(f"  reason_graph_nodes                : {status['reason_graph_nodes']}")
+    print(f"  lineage_entries                   : {status['lineage_entries']}")
+    src = status.get("source_files", {})
+    print(f"  synthesis_candidates_file         : {src.get('synthesis_candidates', 'N/A')}")
+    gov = status.get("governance", {})
+    print(f"  truth_status                      : {gov.get('truth_status', 'unverified')}")
+    print(f"  operator_review                   : {gov.get('operator_review', 'required')}")
+    print("  truth_promotion                   : No")
+    print("  autonomous_trading                : No")
+    print("  replay_execution                  : No")
+    print("  protected_repo_scanned            : No")
+    return status
+
+
+def cmd_synthesis_observatory(notify_telegram: bool = False) -> dict:
+    """Build frontier explainability layer from Phase 52 synthesis outputs. DRAFT only."""
+    _section("SYNTHESIS-OBSERVATORY")
+    result = build_frontier_explanations()
+    notification = None
+    if notify_telegram:
+        top_exps = result.get("top_explanations", [])
+        digest_msg = format_observatory_telegram_digest(top_exps)
+        notification = send_telegram_notification(digest_msg)
+        result["telegram_notification"] = notification
+    print(f"  generated_at            : {result['generated_at']}")
+    print(f"  explanation_count       : {result['explanation_count']}")
+    print(f"  reason_graph_nodes      : {result['reason_graph_nodes']}")
+    print(f"  reason_graph_edges      : {result['reason_graph_edges']}")
+    print(f"  lineage_entries         : {result['lineage_entries']}")
+    print(f"  notify_telegram         : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status     : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    top_exps = result.get("top_explanations", [])
+    if top_exps:
+        print("  top_frontiers:")
+        for exp in top_exps[:3]:
+            print(f"    [{exp['source_count']} sources] {exp['frontier_title']}")
+            print(f"      reason: {exp.get('reason_summary', '')[:80]}")
+    gov = result.get("governance", {})
+    print(f"  truth_status            : {gov.get('truth_status', 'unverified')} (all outputs)")
+    print(f"  confidence              : {gov.get('confidence', 'weak_signal')} (all outputs)")
+    print(f"  operator_review         : {gov.get('operator_review', 'required')} (all outputs)")
+    print("  truth_promotion         : No")
+    print("  autonomous_trading      : No")
+    print("  replay_execution        : No")
+    print("  protected_repo_scanned  : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -2267,6 +2859,11 @@ def main() -> None:
         choices=["startup", "research-state", "task-frontier", "stale-state", "contradiction"],
         default="startup",
         help="Summary kind for --notify-summary.",
+    )
+    parser.add_argument(
+        "--telegram-preview",
+        choices=["research-state", "daily-digest", "proposals", "external-bridge"],
+        help="Render a beautiful Telegram preview locally without sending.",
     )
     parser.add_argument(
         "--startup-report",
@@ -2506,11 +3103,16 @@ def main() -> None:
     parser.add_argument(
         "--create-proposals",
         action="store_true",
-        help="With --external-signal-bridge, also create governed DRAFT proposal notes.",
+        help="With --external-signal-bridge or --novel-synthesis, also create governed DRAFT proposal notes.",
+    )
+    parser.add_argument(
+        "--create-frontiers",
+        action="store_true",
+        help="With --novel-synthesis, write DRAFT emergent frontier notes (max 3 per run).",
     )
     parser.add_argument(
         "--source-type",
-        choices=["YOUTUBE", "X_THREADS", "GITHUB", "BLOGS", "PAPERS", "POLYMARKET", "CRYPTO_MARKET_STRUCTURE", "INGESTION_QUEUE"],
+        choices=["YOUTUBE", "X", "X_THREADS", "GITHUB", "BLOG", "BLOGS", "PAPERS", "POLYMARKET", "CRYPTO", "CRYPTO_MARKET_STRUCTURE", "INGESTION_QUEUE"],
         help="Source type for external ingestion commands.",
     )
     parser.add_argument(
@@ -2553,6 +3155,152 @@ def main() -> None:
     )
     # Phase 39 — Scheduled Research Loop
     parser.add_argument(
+        "--curated-learning-status",
+        action="store_true",
+        help="Report curated external learning queue status. No browsing.",
+    )
+    parser.add_argument(
+        "--curated-add-source",
+        action="store_true",
+        help="Register an operator-curated source as CANDIDATE_SOURCE. Requires --source-type and --title.",
+    )
+    parser.add_argument(
+        "--curated-learning-digest",
+        action="store_true",
+        help="Build mobile-readable curated learning digest.",
+    )
+    parser.add_argument(
+        "--curated-learning-review",
+        action="store_true",
+        help="Build operator review queue for curated learning sources.",
+    )
+    parser.add_argument(
+        "--curated-generate-proposals",
+        action="store_true",
+        help="Generate DRAFT proposal notes from curated learning weak signals.",
+    )
+    parser.add_argument(
+        "--watchlist-status",
+        action="store_true",
+        help="Report governed external watchlist registry status. No browsing.",
+    )
+    parser.add_argument(
+        "--watchlist-add-query",
+        action="store_true",
+        help="Add an operator-approved future discovery query. Requires --priority, --category, and --query.",
+    )
+    parser.add_argument(
+        "--watchlist-summary",
+        action="store_true",
+        help="Summarize approved watchlist queries and priority distribution.",
+    )
+    parser.add_argument(
+        "--watchlist-noise-status",
+        action="store_true",
+        help="Show governed noise filter terms for future discovery.",
+    )
+    parser.add_argument(
+        "--discovery-provider-status",
+        action="store_true",
+        help="Report external discovery provider interface status. Mock-only, no browsing.",
+    )
+    parser.add_argument(
+        "--watchlist-discover-mock",
+        action="store_true",
+        help="Run deterministic local mock discovery from approved watchlist queries.",
+    )
+    parser.add_argument(
+        "--watchlist-discovery-digest",
+        action="store_true",
+        help="Build a mobile-readable digest of latest mock discovery candidates.",
+    )
+    parser.add_argument(
+        "--discovery-bridge-status",
+        action="store_true",
+        help="Report discovery candidate bridge pipeline status.",
+    )
+    parser.add_argument(
+        "--discovery-bridge",
+        action="store_true",
+        help="Bridge discovery candidates to weak-signal syntheses. Use --create-proposals for DRAFT proposals.",
+    )
+    parser.add_argument(
+        "--watchlist-discover-github",
+        action="store_true",
+        help="Explicitly run controlled GitHub public search discovery. No auth, no scraping.",
+    )
+    parser.add_argument(
+        "--watchlist-discover-rss",
+        action="store_true",
+        help="Explicitly run controlled RSS discovery from approved feed URLs only.",
+    )
+    parser.add_argument(
+        "--watchlist-discover-real",
+        action="store_true",
+        help="Explicitly run a real controlled discovery provider. Requires --provider GITHUB or RSS.",
+    )
+    parser.add_argument(
+        "--provider",
+        choices=["GITHUB", "RSS"],
+        help="Real discovery provider for --watchlist-discover-real.",
+    )
+    parser.add_argument(
+        "--rss-feed-status",
+        action="store_true",
+        help="Report approved RSS feed registry status.",
+    )
+    parser.add_argument(
+        "--rss-add-feed",
+        action="store_true",
+        help="Add an operator-approved RSS feed. Requires --name, --url, and --category.",
+    )
+    parser.add_argument(
+        "--rss-discover",
+        action="store_true",
+        help="Run RSS discovery using only the approved RSS feed registry.",
+    )
+    parser.add_argument(
+        "--rss-discovery-digest",
+        action="store_true",
+        help="Build a digest of latest RSS discovery candidates.",
+    )
+    parser.add_argument(
+        "--rss-feed-candidates",
+        action="store_true",
+        help="List RSS feed candidates. No fetching, no approval.",
+    )
+    parser.add_argument(
+        "--rss-approve-feed",
+        action="store_true",
+        help="Approve a named RSS feed candidate into the approved registry. Requires --name.",
+    )
+    parser.add_argument(
+        "--rss-reject-feed",
+        action="store_true",
+        help="Reject a named RSS feed candidate. Requires --name and --reason.",
+    )
+    parser.add_argument(
+        "--name",
+        help="Name for RSS feed commands.",
+    )
+    parser.add_argument(
+        "--reason",
+        help="Reason for --rss-reject-feed.",
+    )
+    parser.add_argument(
+        "--priority",
+        choices=["P0", "P1", "P2"],
+        help="Priority for --watchlist-add-query.",
+    )
+    parser.add_argument(
+        "--category",
+        help="Category for --watchlist-add-query.",
+    )
+    parser.add_argument(
+        "--query",
+        help="Approved research query for --watchlist-add-query.",
+    )
+    parser.add_argument(
         "--research-loop-start",
         action="store_true",
         help="Start the governed bounded research loop (blocking). Research-only, no trading, no replay.",
@@ -2583,6 +3331,38 @@ def main() -> None:
         default=3600,
         help="Cycle interval in seconds for --research-loop-start. Default: 3600 (1 hour).",
     )
+    parser.add_argument(
+        "--research-cycle-interval",
+        type=int,
+        default=900,
+        help="Cycle interval in seconds for the unified --live research loop. Default: 900 (15 minutes).",
+    )
+    parser.add_argument(
+        "--disable-research-loop",
+        action="store_true",
+        help="With --live, do not start the governed research loop scheduler.",
+    )
+    parser.add_argument(
+        "--enable-watchlist-loop",
+        action="store_true",
+        help="Enable the MOCK-only watchlist discovery bridge stage in research/live loop. Default: enabled.",
+    )
+    parser.add_argument(
+        "--disable-watchlist-loop",
+        action="store_true",
+        help="Disable the watchlist discovery bridge stage in research/live loop.",
+    )
+    parser.add_argument(
+        "--watchlist-loop-provider",
+        choices=["MOCK"],
+        default="MOCK",
+        help="Provider for watchlist loop stage. Only MOCK is allowed for automatic loop execution.",
+    )
+    parser.add_argument(
+        "--watchlist-loop-create-proposals",
+        action="store_true",
+        help="Allow watchlist loop to create bounded DRAFT proposals. Default: off.",
+    )
     # Phase 40 — Research Scoring + Frontier Priority Engine
     parser.add_argument(
         "--research-score",
@@ -2592,7 +3372,7 @@ def main() -> None:
     parser.add_argument(
         "--frontier-priority",
         action="store_true",
-        help="Build priority-ordered frontier list (P0 blocking → P3 watchlist).",
+        help="Build priority-ordered frontier list (P0 blocking -> P3 watchlist).",
     )
     parser.add_argument(
         "--attention-queue",
@@ -2652,11 +3432,43 @@ def main() -> None:
         default=3,
         help="Maximum proposals to generate with proposal generation commands. Default: 3.",
     )
+    # Phase 52 — Novel Synthesis Engine
+    parser.add_argument(
+        "--novel-synthesis-status",
+        action="store_true",
+        help="Check novel synthesis engine structure and output status. No writes.",
+    )
+    parser.add_argument(
+        "--novel-synthesis",
+        action="store_true",
+        help=(
+            "Run multi-source novel synthesis pipeline. "
+            "Merges discovery, bridge, frontier, contradiction, pressure, and entity sources. "
+            "Use --create-frontiers to write DRAFT frontier notes (max 3). "
+            "Use --create-proposals to write DRAFT proposal notes. "
+            "Use --notify-telegram for Telegram digest."
+        ),
+    )
     parser.add_argument(
         "--max-source-candidates",
         type=int,
         default=25,
         help="Maximum source candidates for --generate-proposals-fast. Default: 25.",
+    )
+    # Phase 52A — Synthesis Observatory
+    parser.add_argument(
+        "--synthesis-observatory-status",
+        action="store_true",
+        help="Check synthesis observatory output structure and explanation counts. No writes.",
+    )
+    parser.add_argument(
+        "--synthesis-observatory",
+        action="store_true",
+        help=(
+            "Build frontier explainability layer from Phase 52 synthesis outputs. "
+            "Generates source graph, reason chain, lineage, and confidence data per frontier. "
+            "Use --notify-telegram for Observatory Telegram digest."
+        ),
     )
     parser.add_argument(
         "--background-runtime",
@@ -2784,6 +3596,7 @@ def main() -> None:
         args.governed_startup,
         args.daily_startup,
         args.notify_summary,
+        args.telegram_preview,
         args.startup_report,
         args.frontier_pressure,
         args.cognition_status,
@@ -2830,6 +3643,30 @@ def main() -> None:
         args.external_intake_url,
         args.external_intake_text,
         args.external_intake_digest,
+        args.curated_learning_status,
+        args.curated_add_source,
+        args.curated_learning_digest,
+        args.curated_learning_review,
+        args.curated_generate_proposals,
+        args.watchlist_status,
+        args.watchlist_add_query,
+        args.watchlist_summary,
+        args.watchlist_noise_status,
+        args.discovery_provider_status,
+        args.watchlist_discover_mock,
+        args.watchlist_discovery_digest,
+        args.discovery_bridge_status,
+        args.discovery_bridge,
+        args.watchlist_discover_github,
+        args.watchlist_discover_rss,
+        args.watchlist_discover_real,
+        args.rss_feed_status,
+        args.rss_add_feed,
+        args.rss_discover,
+        args.rss_discovery_digest,
+        args.rss_feed_candidates,
+        args.rss_approve_feed,
+        args.rss_reject_feed,
         args.research_loop_start,
         args.research_loop_stop,
         args.research_loop_status,
@@ -2853,6 +3690,11 @@ def main() -> None:
         args.runtime_ui,
         args.dashboard_web,
         args.live,
+        args.novel_synthesis_status,
+        args.novel_synthesis,
+        args.create_frontiers,
+        args.synthesis_observatory_status,
+        args.synthesis_observatory,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -2969,6 +3811,9 @@ def main() -> None:
 
     if args.notify_summary:
         cmd_notify_summary(kind=args.summary_kind)
+
+    if args.telegram_preview:
+        cmd_telegram_preview(kind=args.telegram_preview)
 
     if args.startup_report:
         cmd_startup_report(model_probe=args.model_probe)
@@ -3132,11 +3977,101 @@ def main() -> None:
     if args.external_intake_digest:
         cmd_external_intake_digest(notify_telegram=args.notify_telegram)
 
+    if args.curated_learning_status:
+        cmd_curated_learning_status()
+
+    if args.curated_add_source:
+        if not (args.source_type and args.title):
+            parser.error("--curated-add-source requires --source-type and --title")
+        cmd_curated_add_source(source_type=args.source_type, title=args.title)
+
+    if args.curated_learning_digest:
+        cmd_curated_learning_digest()
+
+    if args.curated_learning_review:
+        cmd_curated_learning_review()
+
+    if args.curated_generate_proposals:
+        cmd_curated_generate_proposals()
+
+    if args.watchlist_status:
+        cmd_watchlist_status()
+
+    if args.watchlist_add_query:
+        if not (args.priority and args.category and args.query):
+            parser.error("--watchlist-add-query requires --priority, --category, and --query")
+        cmd_watchlist_add_query(priority=args.priority, category=args.category, query=args.query)
+
+    if args.watchlist_summary:
+        cmd_watchlist_summary()
+
+    if args.watchlist_noise_status:
+        cmd_watchlist_noise_status()
+
+    if args.discovery_provider_status:
+        cmd_discovery_provider_status()
+
+    if args.watchlist_discover_mock:
+        cmd_watchlist_discover_mock(priority=args.priority)
+
+    if args.watchlist_discovery_digest:
+        cmd_watchlist_discovery_digest(notify_telegram=args.notify_telegram)
+
+    if args.discovery_bridge_status:
+        cmd_discovery_bridge_status()
+
+    if args.discovery_bridge:
+        cmd_discovery_bridge(
+            create_proposals=args.create_proposals,
+            notify_telegram=args.notify_telegram,
+        )
+
+    if args.watchlist_discover_github:
+        cmd_watchlist_discover_real(provider="GITHUB", priority=args.priority)
+
+    if args.watchlist_discover_rss:
+        cmd_watchlist_discover_real(provider="RSS", priority=args.priority)
+
+    if args.watchlist_discover_real:
+        if not args.provider:
+            parser.error("--watchlist-discover-real requires --provider GITHUB or RSS")
+        cmd_watchlist_discover_real(provider=args.provider, priority=args.priority)
+
+    if args.rss_feed_status:
+        cmd_rss_feed_status()
+
+    if args.rss_add_feed:
+        if not (args.name and args.url and args.category):
+            parser.error("--rss-add-feed requires --name, --url, and --category")
+        cmd_rss_add_feed(name=args.name, url=args.url, category=args.category)
+
+    if args.rss_discover:
+        cmd_rss_discover()
+
+    if args.rss_discovery_digest:
+        cmd_rss_discovery_digest()
+
+    if args.rss_feed_candidates:
+        cmd_rss_feed_candidates()
+
+    if args.rss_approve_feed:
+        if not args.name:
+            parser.error("--rss-approve-feed requires --name")
+        cmd_rss_approve_feed(name=args.name)
+
+    if args.rss_reject_feed:
+        if not (args.name and args.reason):
+            parser.error("--rss-reject-feed requires --name and --reason")
+        cmd_rss_reject_feed(name=args.name, reason=args.reason)
+
     # Phase 39 — Scheduled Research Loop
     if args.research_loop_start:
         cmd_research_loop_start(
             telegram=args.notify_telegram,
             cycle_interval=args.cycle_interval,
+            watchlist_loop_enabled=not args.disable_watchlist_loop,
+            watchlist_loop_provider=args.watchlist_loop_provider,
+            watchlist_loop_create_proposals=args.watchlist_loop_create_proposals,
         )
 
     if args.research_loop_stop:
@@ -3146,7 +4081,12 @@ def main() -> None:
         cmd_research_loop_status()
 
     if args.research_loop_once:
-        cmd_research_loop_once(telegram=args.notify_telegram)
+        cmd_research_loop_once(
+            telegram=args.notify_telegram,
+            watchlist_loop_enabled=not args.disable_watchlist_loop,
+            watchlist_loop_provider=args.watchlist_loop_provider,
+            watchlist_loop_create_proposals=args.watchlist_loop_create_proposals,
+        )
 
     if args.daily_cognition_digest:
         cmd_daily_cognition_digest(notify_telegram=args.notify_telegram)
@@ -3210,7 +4150,30 @@ def main() -> None:
             dashboard_only=args.dashboard_only,
             web_port=args.web_port,
             open_browser=args.open_browser,
+            research_cycle_interval=args.research_cycle_interval,
+            disable_research_loop=args.disable_research_loop,
+            enable_watchlist_loop=not args.disable_watchlist_loop,
+            watchlist_loop_provider=args.watchlist_loop_provider,
+            watchlist_loop_create_proposals=args.watchlist_loop_create_proposals,
         )
+
+    # Phase 52 — Novel Synthesis Engine
+    if args.novel_synthesis_status:
+        cmd_novel_synthesis_status()
+
+    if args.novel_synthesis:
+        cmd_novel_synthesis(
+            create_frontiers=args.create_frontiers,
+            create_proposals=args.create_proposals,
+            notify_telegram=args.notify_telegram,
+        )
+
+    # Phase 52A — Synthesis Observatory
+    if args.synthesis_observatory_status:
+        cmd_synthesis_observatory_status()
+
+    if args.synthesis_observatory:
+        cmd_synthesis_observatory(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":
