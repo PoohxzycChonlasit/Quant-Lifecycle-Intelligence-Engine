@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from hermes_paths import HERMES, OBSIDIAN_VAULT
+from hermes_telegram_formatter import format_daily_digest_card
 
 
 # ---------------------------------------------------------------------------
@@ -49,6 +50,7 @@ DEFAULT_INTAKE_INTERVAL = 300    # 5 min
 DEFAULT_BRIDGE_INTERVAL = 600    # 10 min
 DEFAULT_PROPOSAL_INTERVAL = 900  # 15 min
 DEFAULT_DIGEST_INTERVAL = 1800   # 30 min
+DEFAULT_WATCHLIST_LOOP_PROVIDER = "MOCK"
 
 # ---------------------------------------------------------------------------
 # Bounded limits (hard-coded safety)
@@ -159,6 +161,74 @@ def _stage1_intake_scan() -> dict[str, Any]:
         }
     except Exception as exc:
         return {"stage": "intake_scan", "status": "error", "error": str(exc)}
+
+
+def _stage_curated_learning_review() -> dict[str, Any]:
+    """Stage 1B: summarize curated learning queue without browsing."""
+    try:
+        from hermes_curated_learning import curated_learning_review
+        result = curated_learning_review()
+        return {
+            "stage": "curated_learning_review",
+            "status": "ok",
+            "review_items": result.get("review_count", result.get("source_count", 0)),
+            "autonomous_browsing": False,
+        }
+    except Exception as exc:
+        return {"stage": "curated_learning_review", "status": "error", "error": str(exc)}
+
+
+def _stage_watchlist_discovery_bridge(
+    *,
+    provider: str = DEFAULT_WATCHLIST_LOOP_PROVIDER,
+    create_proposals: bool = False,
+) -> dict[str, Any]:
+    """Stage 1C: run mock/local watchlist discovery and discovery bridge.
+
+    Real providers stay disabled in the loop. They are available only via
+    explicit operator CLI commands.
+    """
+    provider_mode = provider.strip().upper()
+    if provider_mode != "MOCK":
+        return {
+            "stage": "watchlist_discovery_bridge",
+            "status": "skipped_real_provider_disabled",
+            "provider": provider_mode,
+            "candidates_discovered": 0,
+            "candidates_bridged": 0,
+            "proposals_created": 0,
+            "real_provider_auto_execution_enabled": False,
+        }
+    try:
+        from hermes_external_discovery import run_mock_discovery
+        from hermes_discovery_bridge import build_discovery_bridge
+
+        discovery = run_mock_discovery(priority=None)
+        bridge = build_discovery_bridge(create_proposals=create_proposals)
+        result = {
+            "stage": "watchlist_discovery_bridge",
+            "status": "ok",
+            "provider": "MOCK",
+            "last_run_at": _utcnow(),
+            "candidates_discovered": discovery.get("candidate_count", 0),
+            "candidates_bridged": bridge.get("candidates_bridged", 0),
+            "proposals_created": bridge.get("proposals_created_count", 0),
+            "duplicates_skipped": bridge.get("duplicates_skipped", 0),
+            "noise_blocked": bridge.get("noise_blocked_from_proposals", 0),
+            "create_proposals": create_proposals,
+            "real_provider_auto_execution_enabled": False,
+            "safety": _safety_block(),
+        }
+        _write_json(LOOP_DIR / "latest_watchlist_loop.json", result)
+        return result
+    except Exception as exc:
+        return {
+            "stage": "watchlist_discovery_bridge",
+            "status": "error",
+            "provider": "MOCK",
+            "error": str(exc),
+            "real_provider_auto_execution_enabled": False,
+        }
 
 
 def _stage2_bridge() -> dict[str, Any]:
@@ -306,11 +376,25 @@ def _build_digest_data() -> dict[str, Any]:
     history = _read_json(LOOP_HISTORY_FILE)
     data["total_cycles"] = history.get("total_cycles_recorded", 0)
 
+    # Watchlist discovery bridge
+    watchlist_loop = _read_json(LOOP_DIR / "latest_watchlist_loop.json")
+    discovery = _read_json(HERMES / "outputs" / "external_watchlist" / "latest_discovery_candidates.json")
+    bridge = _read_json(HERMES / "outputs" / "external_watchlist" / "latest_discovery_bridge.json")
+    data["watchlist_discovery"] = {
+        "provider": watchlist_loop.get("provider", discovery.get("provider", "MOCK")),
+        "candidates": watchlist_loop.get("candidates_discovered", discovery.get("candidate_count", 0)),
+        "bridged": watchlist_loop.get("candidates_bridged", bridge.get("candidates_bridged", 0)),
+        "proposals": watchlist_loop.get("proposals_created", bridge.get("proposals_created_count", 0)),
+        "last_run_at": watchlist_loop.get("last_run_at"),
+        "real_provider_auto_execution_enabled": False,
+    }
+
     return data
 
 
 def _format_digest(data: dict) -> str:
     """Format digest as Telegram-ready markdown."""
+    return format_daily_digest_card(data)
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     proposals = data.get("proposals_count", 0)
     external = data.get("external_queued", 0)
@@ -345,21 +429,45 @@ def _format_digest(data: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
-def run_research_once(telegram_enabled: bool = False) -> dict[str, Any]:
+def run_research_once(
+    telegram_enabled: bool = False,
+    watchlist_loop_enabled: bool = True,
+    watchlist_loop_provider: str = DEFAULT_WATCHLIST_LOOP_PROVIDER,
+    watchlist_loop_create_proposals: bool = False,
+) -> dict[str, Any]:
     """Run one complete research cycle. Returns cycle summary."""
     _ensure_dirs()
     cycle_start = _utcnow()
     stage_results = []
 
-    for stage_fn, args in [
-        (_stage1_intake_scan, []),
-        (_stage2_bridge, []),
-        (_stage3_proposals, []),
-        (_stage4_cognition_update, []),
-        (lambda te=telegram_enabled: _stage5_digest(te), []),
-    ]:
+    stage_fns = [
+        _stage1_intake_scan,
+        _stage_curated_learning_review,
+    ]
+    if watchlist_loop_enabled:
+        stage_fns.append(
+            lambda: _stage_watchlist_discovery_bridge(
+                provider=watchlist_loop_provider,
+                create_proposals=watchlist_loop_create_proposals,
+            )
+        )
+    else:
+        stage_results.append({
+            "stage": "watchlist_discovery_bridge",
+            "status": "disabled",
+            "provider": watchlist_loop_provider,
+            "real_provider_auto_execution_enabled": False,
+        })
+    stage_fns.extend([
+        _stage2_bridge,
+        _stage3_proposals,
+        _stage4_cognition_update,
+        lambda: _stage5_digest(telegram_enabled),
+    ])
+
+    for stage_fn in stage_fns:
         try:
-            result = stage_fn() if not args else stage_fn(*args)
+            result = stage_fn()
         except Exception as exc:
             result = {"stage": "unknown", "status": "error", "error": str(exc)}
         stage_results.append(result)
@@ -372,6 +480,9 @@ def run_research_once(telegram_enabled: bool = False) -> dict[str, Any]:
         "stages_ok": sum(1 for r in stage_results if r.get("status") in ("ok", "skipped_duplicate")),
         "stages_error": sum(1 for r in stage_results if r.get("status") == "error"),
         "telegram_enabled": telegram_enabled,
+        "watchlist_loop_enabled": watchlist_loop_enabled,
+        "watchlist_loop_provider": watchlist_loop_provider,
+        "watchlist_loop_create_proposals": watchlist_loop_create_proposals,
         "stage_results": stage_results,
         "safety": _safety_block(),
     }
@@ -392,6 +503,9 @@ def run_research_once(telegram_enabled: bool = False) -> dict[str, Any]:
 def run_research_loop(
     telegram_enabled: bool = False,
     cycle_interval: int = DEFAULT_CYCLE_INTERVAL,
+    watchlist_loop_enabled: bool = True,
+    watchlist_loop_provider: str = DEFAULT_WATCHLIST_LOOP_PROVIDER,
+    watchlist_loop_create_proposals: bool = False,
 ) -> None:
     """Run the bounded research loop until stop is requested (blocking).
 
@@ -408,13 +522,21 @@ def run_research_loop(
         "cycle_interval_seconds": cycle_interval,
         "cycle_count": 0,
         "telegram_enabled": telegram_enabled,
+        "watchlist_loop_enabled": watchlist_loop_enabled,
+        "watchlist_loop_provider": watchlist_loop_provider,
+        "watchlist_loop_create_proposals": watchlist_loop_create_proposals,
         "safety": _safety_block(),
     }
     _write_json(LOOP_STATUS_FILE, loop_status)
 
     while not is_loop_stop_requested():
         cycle_count += 1
-        summary = run_research_once(telegram_enabled=telegram_enabled)
+        summary = run_research_once(
+            telegram_enabled=telegram_enabled,
+            watchlist_loop_enabled=watchlist_loop_enabled,
+            watchlist_loop_provider=watchlist_loop_provider,
+            watchlist_loop_create_proposals=watchlist_loop_create_proposals,
+        )
 
         loop_status = {
             "authority": "advisory_only",
@@ -426,6 +548,9 @@ def run_research_loop(
             "last_cycle_stages_ok": summary["stages_ok"],
             "last_cycle_stages_error": summary["stages_error"],
             "telegram_enabled": telegram_enabled,
+            "watchlist_loop_enabled": watchlist_loop_enabled,
+            "watchlist_loop_provider": watchlist_loop_provider,
+            "watchlist_loop_create_proposals": watchlist_loop_create_proposals,
             "safety": _safety_block(),
         }
         _write_json(LOOP_STATUS_FILE, loop_status)
@@ -454,16 +579,37 @@ def research_loop_status() -> dict[str, Any]:
     loop = _read_json(LOOP_STATUS_FILE)
     history = _read_json(LOOP_HISTORY_FILE)
     digest = _read_json(LOOP_DIGEST_FILE)
+    attention = _read_json(HERMES / "outputs" / "research_scoring" / "calibrated_attention_queue.json")
+    proposals = _read_json(HERMES / "outputs" / "proposals" / "latest_fast_generated_proposals.json")
+    watchlist = _read_json(LOOP_DIR / "latest_watchlist_loop.json")
 
     return {
         "authority": "advisory_only",
         "loop_state": loop.get("loop_state", "not_started"),
         "loop_started_at": loop.get("loop_started_at"),
+        "cycle_interval_seconds": loop.get("cycle_interval_seconds"),
         "cycle_count": loop.get("cycle_count", 0),
         "last_cycle_at": loop.get("last_cycle_at"),
+        "last_cycle_stages_ok": loop.get("last_cycle_stages_ok", 0),
+        "last_cycle_stages_error": loop.get("last_cycle_stages_error", 0),
+        "telegram_enabled": loop.get("telegram_enabled", False),
         "total_cycles_recorded": history.get("total_cycles_recorded", 0),
         "last_digest_at": digest.get("created_at"),
         "last_digest_hash": digest.get("digest_hash"),
+        "latest_attention_queue_count": len(attention.get("attention_queue", [])),
+        "latest_attention_queue_summary": attention.get("summary", {}),
+        "latest_proposal_count": proposals.get("proposal_count", proposals.get("proposals_generated", 0)),
+        "watchlist_loop": {
+            "enabled": loop.get("watchlist_loop_enabled", True),
+            "provider": loop.get("watchlist_loop_provider", watchlist.get("provider", "MOCK")),
+            "create_proposals": loop.get("watchlist_loop_create_proposals", False),
+            "last_run_at": watchlist.get("last_run_at"),
+            "status": watchlist.get("status", "not_run"),
+            "candidates_discovered": watchlist.get("candidates_discovered", 0),
+            "candidates_bridged": watchlist.get("candidates_bridged", 0),
+            "proposals_created": watchlist.get("proposals_created", 0),
+            "real_provider_auto_execution_enabled": False,
+        },
         "stop_requested": is_loop_stop_requested(),
         "loop_status_file": str(LOOP_STATUS_FILE),
         "loop_digest_file": str(LOOP_DIGEST_FILE),

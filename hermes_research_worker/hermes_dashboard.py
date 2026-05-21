@@ -415,7 +415,7 @@ def run_dashboard(refresh_seconds: float = REFRESH_HZ) -> None:
             auto_refresh=False,
             transient=False,
         ) as live:
-            while True:
+            while not is_stop_requested():
                 state = runtime_status()
                 layout = _build_layout(state, tick)
                 live.update(layout, refresh=True)

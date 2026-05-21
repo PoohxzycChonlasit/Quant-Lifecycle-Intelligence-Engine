@@ -34,10 +34,10 @@ from typing import Any
 
 from hermes_compact_state import update_research_state_summary, update_task_queue_summary
 from hermes_notifications import (
-    build_research_state_message,
+    build_research_brief_message,
     build_stale_state_warning,
-    build_task_frontier_message,
 )
+from hermes_telegram_formatter import anti_spam_decision
 from hermes_ollama import ollama_status
 from hermes_paths import HERMES
 from hermes_research_state import run_research_state
@@ -165,11 +165,12 @@ def _run_telegram_summary(state: dict[str, Any]) -> None:
             return
         research = run_research_state(write_outputs=False)
         task = run_task_queue(write_outputs=False)
-        lines = [
-            build_research_state_message(research),
-            build_task_frontier_message(task),
-        ]
-        message = "\n---\n".join(lines)
+        message = build_research_brief_message(research, task)
+        anti_spam = anti_spam_decision("research-state", message)
+        if not anti_spam["should_send"]:
+            state["last_telegram_summary"] = _now_iso()
+            _append_log(state, f"telegram_summary={anti_spam['status']}")
+            return
         result = send_telegram_notification(message)
         state["last_telegram_summary"] = _now_iso()
         _append_log(state, f"telegram_summary={result.get('status','UNKNOWN')}")

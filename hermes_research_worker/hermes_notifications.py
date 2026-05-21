@@ -12,6 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from hermes_paths import COMPACT_STATE_FILE
+from hermes_telegram_formatter import (
+    format_research_brief,
+    format_research_state_card,
+    format_task_frontier_card,
+)
 
 
 def _yes_no(value: object) -> str:
@@ -40,33 +45,15 @@ def build_startup_summary_message(startup: dict[str, Any]) -> str:
 
 
 def build_research_state_message(summary: dict[str, Any]) -> str:
-    return "\n".join(
-        [
-            "Hermes research-state summary",
-            f"phase={summary.get('phase', 'UNKNOWN')}",
-            f"maturity_score={summary.get('maturity_score', 'UNKNOWN')}",
-            f"facts={summary.get('fact_count', 'UNKNOWN')}",
-            f"weak_signals={summary.get('weak_signal_count', 'UNKNOWN')}",
-            f"next={summary.get('next_best_actions', ['NEEDS_REVIEW'])[0] if summary.get('next_best_actions') else 'NEEDS_REVIEW'}",
-            "authority=advisory_only",
-        ]
-    )
+    return format_research_state_card(summary)
 
 
 def build_task_frontier_message(summary: dict[str, Any]) -> str:
-    highest = summary.get("highest_utility_task")
-    task_id = getattr(highest, "task_id", None) if highest else None
-    return "\n".join(
-        [
-            "Hermes task frontier summary",
-            f"total_tasks={summary.get('total_tasks', 'UNKNOWN')}",
-            f"ready_tasks={len(summary.get('ready_tasks', []))}",
-            f"blocked_tasks={len(summary.get('blocked_tasks', []))}",
-            f"highest_utility_task={task_id or 'NONE'}",
-            f"next_operator_action={summary.get('next_operator_action', 'NEEDS_REVIEW')}",
-            "authority=advisory_only",
-        ]
-    )
+    return format_task_frontier_card(summary)
+
+
+def build_research_brief_message(research: dict[str, Any], task: dict[str, Any]) -> str:
+    return format_research_brief(research, task)
 
 
 def build_stale_state_warning(path: Path = COMPACT_STATE_FILE, *, stale_hours: int = 24) -> dict[str, object]:

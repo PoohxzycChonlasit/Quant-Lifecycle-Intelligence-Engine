@@ -30,6 +30,8 @@ from hermes_background_runtime import (
     is_stop_requested,
     runtime_status,
 )
+from hermes_cognition_runtime import build_cognition_status
+from hermes_research_scheduler import research_loop_status
 
 # ---------------------------------------------------------------------------
 # Safety constants — never change these
@@ -251,6 +253,33 @@ _HTML = r"""<!DOCTYPE html>
         <div class="metric-row"><span class="metric-label">Loop started</span></div>
         <div id="ts-start" style="color:var(--dim); font-size:12px; margin-top:2px;">—</div>
       </div>
+    </div>
+  </div>
+
+  <!-- Research Loop -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Research Loop</div>
+      <div id="research-loop-state" class="big-status">-</div>
+      <div class="metric-row"><span class="metric-label">Cycle interval</span><span id="research-loop-interval" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Cycle count</span><span id="research-loop-cycles" class="metric-value">-</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Digest Status</div>
+      <div class="metric-row"><span class="metric-label">Latest digest</span><span id="research-loop-digest" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Latest cycle</span><span id="research-loop-last-cycle" class="metric-value">-</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Loop Safety</div>
+      <div class="metric-row"><span class="metric-label">Telegram</span><span id="research-loop-telegram" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Stop requested</span><span id="research-loop-stop" class="metric-value">-</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Watchlist Discovery</div>
+      <div class="metric-row"><span class="metric-label">Provider</span><span id="watchlist-provider" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Candidates</span><span id="watchlist-candidates" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Bridged</span><span id="watchlist-bridged" class="metric-value">-</span></div>
+      <div class="metric-row"><span class="metric-label">Proposals</span><span id="watchlist-proposals" class="metric-value">-</span></div>
     </div>
   </div>
 
@@ -485,6 +514,23 @@ async function refresh() {
     document.getElementById('ts-heartbeat').innerHTML = fmtTs(d.last_heartbeat);
     document.getElementById('ts-start').innerHTML = fmtTs(d.start_time);
 
+    // Research loop status
+    const rl = d.research_loop || {};
+    document.getElementById('research-loop-state').innerHTML = statusBadge(rl.loop_state || 'not_started');
+    document.getElementById('research-loop-interval').textContent = rl.cycle_interval_seconds ? rl.cycle_interval_seconds + 's' : '-';
+    document.getElementById('research-loop-cycles').textContent = rl.cycle_count ?? 0;
+    document.getElementById('research-loop-digest').innerHTML = fmtTs(rl.last_digest_at);
+    document.getElementById('research-loop-last-cycle').innerHTML = fmtTs(rl.last_cycle_at);
+    document.getElementById('research-loop-telegram').textContent = rl.telegram_enabled === true ? 'enabled' : 'disabled';
+    document.getElementById('research-loop-stop').innerHTML = rl.stop_requested
+      ? '<span class="badge badge-red">YES</span>'
+      : '<span style="color:var(--green)">No</span>';
+    const wl = rl.watchlist_loop || {};
+    document.getElementById('watchlist-provider').textContent = wl.provider || 'MOCK';
+    document.getElementById('watchlist-candidates').textContent = wl.candidates_discovered ?? 0;
+    document.getElementById('watchlist-bridged').textContent = wl.candidates_bridged ?? 0;
+    document.getElementById('watchlist-proposals').textContent = wl.proposals_created ?? 0;
+
     // Cognition status
     const cog = d.cognition || {};
     const fp = cog.frontier_pressure || {};
@@ -568,7 +614,6 @@ setInterval(refresh, 2000);
 
 def _build_api_status() -> dict[str, Any]:
     from hermes_background_runtime import STATE_FILE
-    from hermes_cognition_runtime import build_cognition_status
     state = runtime_status()
 
     # Derive current action from event log
@@ -597,6 +642,7 @@ def _build_api_status() -> dict[str, Any]:
     # Re-use the full event log for the feed
     state["recent_events"] = state.get("recent_events", [])
     state["cognition"] = build_cognition_status(write_outputs=False)
+    state["research_loop"] = research_loop_status()
     return state
 
 
@@ -650,7 +696,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
 # Entry point
 # ---------------------------------------------------------------------------
 
-def run_web_dashboard(port: int = DEFAULT_PORT) -> None:
+def run_web_dashboard(port: int = DEFAULT_PORT, stop_event: threading.Event | None = None) -> None:
     """
     Start the localhost-only read-only web dashboard.
     Blocking. Ctrl+C to stop.
@@ -665,7 +711,14 @@ def run_web_dashboard(port: int = DEFAULT_PORT) -> None:
     print(f"  Press Ctrl+C to stop.")
     print()
     try:
-        server.serve_forever()
+        if stop_event is None:
+            server.serve_forever()
+        else:
+            server.timeout = 1
+            while not stop_event.is_set() and not is_stop_requested():
+                server.handle_request()
     except KeyboardInterrupt:
         server.shutdown()
         print("\n  Web dashboard stopped.")
+    finally:
+        server.server_close()

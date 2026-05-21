@@ -28,6 +28,11 @@ cache/
 hermes_research_worker/outputs/
 hermes_research_worker/outputs/**
 
+# Generated machine-produced discovery/bridge notes (advisory artifacts, regeneratable)
+# Policy/config docs in WATCHLISTS/ and SOURCE_REGISTRY.md remain tracked.
+obsidian_quant_research_os/50_EXTERNAL_RESEARCH/INGESTION_QUEUE/bridge_syntheses/BRIDGE-*.md
+obsidian_quant_research_os/50_EXTERNAL_RESEARCH/INGESTION_QUEUE/discovery_candidates/DISCOVERY-*.md
+
 # Obsidian app state (do not track UI session files)
 .obsidian/cache/
 .obsidian/workspace*

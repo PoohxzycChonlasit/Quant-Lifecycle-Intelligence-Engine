@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import threading
 import time
+import sys
 import webbrowser
 from dataclasses import dataclass, field
 from typing import Any
@@ -51,6 +52,12 @@ from hermes_background_runtime import (
 )
 from hermes_dashboard import run_dashboard
 from hermes_ollama import ollama_status
+from hermes_research_scheduler import (
+    clear_loop_stop,
+    request_loop_stop,
+    research_loop_status,
+    run_research_loop,
+)
 from hermes_runtime_config import load_runtime_config
 from hermes_web_dashboard import BIND_HOST, DEFAULT_PORT, run_web_dashboard
 
@@ -98,6 +105,7 @@ PROFILES: dict[str, dict[str, Any]] = {
 SUPERVISOR_TICK = 15       # seconds between health checks
 MAX_RESTART_ATTEMPTS = 3   # max supervised restarts before giving up
 THREAD_JOIN_TIMEOUT = 8    # seconds to wait for thread cleanup on shutdown
+DEFAULT_RESEARCH_CYCLE_INTERVAL = 900
 
 # ---------------------------------------------------------------------------
 # Service registry
@@ -124,6 +132,15 @@ _BANNER = r"""
  |  _  || |___ |  _ < | |  | || |___ |  _ <
  |_| |_||_____||_| \_\|_|  |_||_____||_| \_\
 """
+
+
+def _make_console() -> Console:
+    try:
+        if getattr(sys.stdout, "encoding", "").lower() != "utf-8":
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    return Console()
 
 def _print_banner(console: Console, profile_name: str, web_port: int) -> None:
     console.print()
@@ -175,10 +192,20 @@ def _print_services_starting(
     console: Console,
     profile: dict[str, Any],
     web_port: int,
+    research_decision: dict[str, Any],
+    research_cycle_interval: int,
 ) -> None:
     services = ["[green]●[/green] Runtime loop (15m continuity · 1h stale · heartbeat)"]
     if profile.get("web_dashboard"):
         services.append(f"[green]●[/green] Web dashboard → http://{BIND_HOST}:{web_port}")
+    if research_decision.get("start"):
+        services.append(
+            f"[green]*[/green] Research loop scheduler ({research_cycle_interval}s cycle)"
+        )
+    elif research_decision.get("reason") == "already_running":
+        services.append("[yellow]*[/yellow] Research loop already running (duplicate skipped)")
+    else:
+        services.append("[dim]-[/dim] Research loop scheduler (disabled)")
     if profile.get("telegram"):
         services.append("[green]●[/green] Telegram notifications (30m interval)")
     else:
@@ -210,15 +237,70 @@ def _make_runtime_thread(telegram: bool, stop_event: threading.Event) -> threadi
     return t
 
 
-def _make_web_thread(port: int) -> threading.Thread:
+def _make_web_thread(port: int, stop_event: threading.Event | None = None) -> threading.Thread:
     def _target() -> None:
         try:
-            run_web_dashboard(port=port)
+            run_web_dashboard(port=port, stop_event=stop_event)
         except Exception:
             pass
 
     t = threading.Thread(target=_target, name="hermes-web", daemon=True)
     return t
+
+
+def _research_loop_start_decision(
+    *,
+    research_loop_enabled: bool,
+    existing_status: dict[str, Any],
+) -> dict[str, Any]:
+    if not research_loop_enabled:
+        return {
+            "start": False,
+            "reason": "disabled",
+            "existing_loop_state": existing_status.get("loop_state", "unknown"),
+        }
+    if existing_status.get("loop_state") == "running" and not existing_status.get("stop_requested"):
+        return {
+            "start": False,
+            "reason": "already_running",
+            "existing_loop_state": "running",
+        }
+    return {
+        "start": True,
+        "reason": "start_requested",
+        "existing_loop_state": existing_status.get("loop_state", "not_started"),
+    }
+
+
+def _make_research_loop_thread(
+    telegram: bool,
+    cycle_interval: int,
+    watchlist_loop_enabled: bool = True,
+    watchlist_loop_provider: str = "MOCK",
+    watchlist_loop_create_proposals: bool = False,
+) -> threading.Thread:
+    def _target() -> None:
+        try:
+            clear_loop_stop()
+            kwargs = {
+                "telegram_enabled": telegram,
+                "cycle_interval": cycle_interval,
+            }
+            if (
+                watchlist_loop_enabled is not True
+                or watchlist_loop_provider != "MOCK"
+                or watchlist_loop_create_proposals is not False
+            ):
+                kwargs.update({
+                    "watchlist_loop_enabled": watchlist_loop_enabled,
+                    "watchlist_loop_provider": watchlist_loop_provider,
+                    "watchlist_loop_create_proposals": watchlist_loop_create_proposals,
+                })
+            run_research_loop(**kwargs)
+        except Exception:
+            pass
+
+    return threading.Thread(target=_target, name="hermes-research-loop", daemon=True)
 
 
 # ---------------------------------------------------------------------------
@@ -269,7 +351,7 @@ def _headless_monitor(
     show_web: bool,
 ) -> None:
     """Simple terminal output for headless/minimal mode — no rich.Live."""
-    console = Console()
+    console = _make_console()
     console.print("[dim]Headless mode active. Press Ctrl+C to stop.[/dim]")
     if show_web:
         console.print(f"[dim]Web dashboard → http://{BIND_HOST}:{web_port}[/dim]")
@@ -278,7 +360,7 @@ def _headless_monitor(
     last_hb = ""
     tick = 0
     try:
-        while not stop_event.is_set():
+        while not stop_event.is_set() and not is_stop_requested():
             time.sleep(10)
             tick += 1
             if stop_event.is_set():
@@ -316,6 +398,7 @@ def _shutdown(
 
     stop_event.set()
     request_stop()
+    request_loop_stop()
 
     for t in threads:
         t.join(timeout=THREAD_JOIN_TIMEOUT)
@@ -346,6 +429,11 @@ def run_live_runtime(
     headless: bool = False,
     web_port: int = DEFAULT_PORT,
     open_browser: bool = False,
+    research_loop_enabled: bool = True,
+    research_cycle_interval: int = DEFAULT_RESEARCH_CYCLE_INTERVAL,
+    watchlist_loop_enabled: bool = True,
+    watchlist_loop_provider: str = "MOCK",
+    watchlist_loop_create_proposals: bool = False,
 ) -> None:
     """
     Start the unified Hermes live runtime stack.
@@ -368,12 +456,17 @@ def run_live_runtime(
     if telegram:
         profile["telegram"] = True
 
-    console = Console()
+    console = _make_console()
+    existing_research_status = research_loop_status()
+    research_decision = _research_loop_start_decision(
+        research_loop_enabled=research_loop_enabled,
+        existing_status=existing_research_status,
+    )
 
     # --- Startup banner ---
     _print_banner(console, profile_name, web_port)
     ollama_info = _print_startup_health(console)
-    _print_services_starting(console, profile, web_port)
+    _print_services_starting(console, profile, web_port, research_decision, research_cycle_interval)
 
     # --- Clear any stale stop file ---
     clear_stop()
@@ -392,13 +485,33 @@ def run_live_runtime(
     rt_thread.start()
     bg_threads.append(rt_thread)
 
+    # --- Launch governed research loop scheduler thread ---
+    research_state = _ServiceState(name="research_loop")
+    if research_decision.get("start"):
+        research_thread = _make_research_loop_thread(
+            telegram=profile["telegram"],
+            cycle_interval=research_cycle_interval,
+            watchlist_loop_enabled=watchlist_loop_enabled,
+            watchlist_loop_provider=watchlist_loop_provider,
+            watchlist_loop_create_proposals=watchlist_loop_create_proposals,
+        )
+        research_state.thread = research_thread
+        research_state.started = True
+        research_state.status = "running"
+        services["research_loop"] = research_state
+        research_thread.start()
+        bg_threads.append(research_thread)
+    else:
+        research_state.status = research_decision.get("reason", "not_started")
+        services["research_loop"] = research_state
+
     # Brief pause for initial state file creation
     time.sleep(1.5)
 
     # --- Launch web dashboard thread ---
     web_state = _ServiceState(name="web")
     if profile.get("web_dashboard"):
-        web_thread = _make_web_thread(web_port)
+        web_thread = _make_web_thread(web_port, stop_event)
         web_state.thread = web_thread
         web_state.started = True
         web_state.status = "running"
@@ -427,6 +540,10 @@ def run_live_runtime(
     console.print("[bold green]✓ Hermes Live Runtime is running.[/bold green]")
     if profile.get("web_dashboard"):
         console.print(f"  Web dashboard → [blue underline]http://{BIND_HOST}:{web_port}[/blue underline]")
+    console.print(f"  Research loop interval -> {research_cycle_interval}s")
+    console.print(f"  Research loop state    -> {research_state.status}")
+    console.print(f"  Telegram enabled       -> {'Yes' if profile['telegram'] else 'No'}")
+    console.print("  Safety flags           -> trading=No | replay=No | truth_mutation=No")
     console.print()
 
     # --- Main thread: terminal dashboard or headless monitor ---
