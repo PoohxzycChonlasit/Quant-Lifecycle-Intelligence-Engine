@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from hermes_paths import HERMES
+from hermes_telegram_formatter import format_proposal_cards
 
 
 PROPOSAL_OUTPUT_DIR = HERMES / "outputs" / "proposals"
@@ -127,6 +128,7 @@ def _format_digest_item(index: int, proposal: dict[str, Any]) -> list[str]:
 
 
 def format_proposal_digest(proposals: list[dict[str, Any]]) -> str:
+    return format_proposal_cards(proposals)
     if not proposals:
         return "\n".join([
             "🧠 Hermes Research Digest",

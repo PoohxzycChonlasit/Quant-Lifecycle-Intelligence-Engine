@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from hermes_paths import HERMES, OBSIDIAN_VAULT
+from hermes_telegram_formatter import format_external_bridge_card
 
 
 EXTERNAL_ROOT = OBSIDIAN_VAULT / "50_EXTERNAL_RESEARCH"
@@ -442,16 +443,4 @@ def build_external_signal_bridge(
 
 
 def format_bridge_digest(payload: dict[str, Any]) -> str:
-    lines = [
-        "External Signal Bridge Digest",
-        f"Bridge syntheses: {payload.get('bridge_count', 0)}",
-        f"Proposals created: {len(payload.get('proposals_created', []))}",
-        "truth_status: unverified",
-        "",
-    ]
-    for index, item in enumerate(payload.get("bridge_syntheses", [])[:5], start=1):
-        lines.append(f"{index}. {item['title']}")
-        if item.get("matched_frontiers"):
-            lines.append(f"   frontier: {', '.join(item['matched_frontiers'][:2])}")
-    lines.extend(["", "Advisory only. Operator review required."])
-    return "\n".join(lines)
+    return format_external_bridge_card(payload)
