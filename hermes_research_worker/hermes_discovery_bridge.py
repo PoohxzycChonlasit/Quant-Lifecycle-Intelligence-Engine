@@ -339,22 +339,9 @@ def _write_proposal(generated_dir: Path, bridge: dict[str, Any]) -> dict[str, An
 
 
 def format_discovery_bridge_digest(payload: dict[str, Any]) -> str:
-    syntheses = payload.get("bridge_syntheses", [])
-    lines = [
-        "🌐 Discovery Bridge",
-        "━━━━━━━━━━━━━━━━",
-        f"Candidates bridged: {payload.get('candidates_bridged', 0)}",
-        f"Proposals created: {payload.get('proposals_created_count', 0)}",
-        "",
-        "Top synthesis:",
-    ]
-    if syntheses:
-        for item in syntheses[:5]:
-            lines.append(f"• {item.get('title')} — {item.get('discovery_provider')} — {item.get('priority')}")
-    else:
-        lines.append("• None ready for review")
-    lines.extend(["", "Operator review required", "Advisory only · No trading · No replay execution"])
-    return "\n".join(lines)
+    """Format discovery bridge result as an intelligent Telegram digest card."""
+    from hermes_telegram_formatter import format_discovery_bridge_intelligence_card
+    return format_discovery_bridge_intelligence_card(payload)
 
 
 def build_discovery_bridge(

@@ -135,6 +135,35 @@ from hermes_novel_synthesis import (
     format_synthesis_telegram_digest,
     novel_synthesis_status,
 )
+from hermes_semantic_note_refactor import (
+    run_semantic_note_refactor,
+    semantic_note_refactor_status,
+    format_refactor_telegram_digest,
+)
+from hermes_graph_intelligence import (
+    build_graph_intelligence,
+    format_graph_intelligence_digest,
+    graph_intelligence_status,
+)
+from hermes_telegram_delivery_audit import (
+    build_delivery_audit,
+    format_delivery_audit_telegram,
+)
+from hermes_graph_visual_taxonomy import (
+    build_graph_visual_taxonomy,
+    graph_visual_taxonomy_status,
+)
+from hermes_real_ingestion import (
+    real_ingestion_status,
+    run_all_real_ingestion,
+    run_youtube_discovery,
+    run_x_discovery,
+    run_github_ingestion_discovery,
+    run_polymarket_discovery,
+    load_approved_youtube_channels,
+    load_approved_x_handles,
+    load_approved_github_repos,
+)
 from hermes_synthesis_observatory import (
     build_frontier_explanations,
     format_observatory_telegram_digest,
@@ -1133,6 +1162,23 @@ def _telegram_preview_message(kind: str) -> str:
     if kind == "external-bridge":
         payload = _load_json_file(HERMES / "outputs" / "external_ingestion" / "latest_bridge_syntheses.json")
         return format_external_bridge_card(payload)
+    if kind == "novel-synthesis":
+        from hermes_telegram_formatter import format_novel_synthesis_card
+        payload = _load_json_file(HERMES / "outputs" / "novel_synthesis" / "latest_synthesis_candidates.json")
+        # Map stored format to what format_novel_synthesis_card expects
+        candidates = payload.get("synthesis_candidates", [])
+        result = {
+            "total_sources_merged": payload.get("total_sources_merged", len(candidates)),
+            "frontier_count": payload.get("frontier_count", 0),
+            "proposal_count": payload.get("proposal_count", 0),
+            "top_syntheses": candidates[:5],
+            "source_types_merged": payload.get("source_type_counts", {}).keys() if isinstance(payload.get("source_type_counts"), dict) else [],
+        }
+        return format_novel_synthesis_card(result)
+    if kind == "discovery-bridge":
+        from hermes_telegram_formatter import format_discovery_bridge_intelligence_card
+        payload = _load_json_file(HERMES / "outputs" / "external_watchlist" / "latest_discovery_bridge.json")
+        return format_discovery_bridge_intelligence_card(payload)
     raise ValueError(f"Unsupported Telegram preview kind: {kind}")
 
 
@@ -2662,6 +2708,179 @@ def cmd_synthesis_observatory(notify_telegram: bool = False) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Phase 54 — Real External Ingestion
+# ---------------------------------------------------------------------------
+
+def cmd_real_ingestion_status() -> dict:
+    """Check real ingestion registry and output status."""
+    _section("REAL-INGESTION-STATUS")
+    status = real_ingestion_status()
+    print(f"  env_keys:")
+    for k, v in status.get("env_keys", {}).items():
+        print(f"    {k}: {v}")
+    print(f"  note_directories:")
+    for name, info in status.get("note_directories", {}).items():
+        print(f"    {name}: {info['note_count']} notes")
+    print(f"  outputs:")
+    for name, info in status.get("outputs", {}).items():
+        exists = "OK" if info["exists"] else "NOT YET CREATED"
+        print(f"    {exists}  {name}")
+    return status
+
+
+def cmd_real_ingestion(
+    provider: str | None = None,
+    dry_run: bool = False,
+) -> dict:
+    """Run real ingestion for one or all approved providers."""
+    label = provider.upper() if provider else "ALL"
+    _section(f"REAL-INGESTION — {label}")
+    providers = [provider] if provider else None
+    result = run_all_real_ingestion(dry_run=dry_run, providers=providers)
+    print(f"  dry_run               : {'Yes' if dry_run else 'No'}")
+    print(f"  total_candidates      : {result.get('total_candidates', 0)}")
+    print(f"  total_notes_created   : {result.get('total_notes_created', 0)}")
+    for pname, presult in result.get("providers", {}).items():
+        print(f"  [{pname}]")
+        print(f"    candidates    : {presult.get('candidate_count', 0)}")
+        print(f"    notes         : {len(presult.get('notes_created', []))}")
+        print(f"    real_web      : {'Yes' if presult.get('real_web_requests') or presult.get('api_key_configured') else 'No (approved list)'}")
+    print("  truth_promotion       : No")
+    print("  runtime_modified      : No")
+    print("  autonomous_expansion  : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 53B — Graph Visual Taxonomy
+# ---------------------------------------------------------------------------
+
+def cmd_graph_visual_taxonomy_status() -> dict:
+    """Check status of graph visual taxonomy outputs."""
+    _section("GRAPH-VISUAL-TAXONOMY-STATUS")
+    status = graph_visual_taxonomy_status()
+    print(f"  taxonomy_dir   : {status['taxonomy_dir']}")
+    for name, info in status.get("outputs", {}).items():
+        exists = "OK" if info["exists"] else "NOT YET CREATED"
+        print(f"  {exists}  {name}")
+    return status
+
+
+def cmd_graph_visual_taxonomy() -> dict:
+    """Build graph color groups, color mapping, and filter presets."""
+    _section("GRAPH-VISUAL-TAXONOMY")
+    result = build_graph_visual_taxonomy()
+    print(f"  total_groups            : {result['total_groups']}")
+    print(f"  total_presets           : {result['total_presets']}")
+    print(f"  hidden_artifact_notes   : {result['hidden_artifact_notes']}")
+    print(f"  obsidian_taxonomy_dir   : {result['obsidian_taxonomy_dir']}")
+    print("  groups:")
+    for g in result.get("group_summary", []):
+        default = "visible" if g["show_by_default"] else "hidden"
+        print(f"    {g['emoji'] if 'emoji' in g else ''} {g['label']:30s} {g['color']}  {g['note_count']:4d} notes  [{default}]")
+    print("  recommended_graph_roots:")
+    for root in result.get("recommended_local_graph_roots", []):
+        print(f"    {root}")
+    print("  truth_promotion         : No")
+    print("  runtime_modified        : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 53A — Semantic Note Refactor
+# ---------------------------------------------------------------------------
+
+def cmd_semantic_note_refactor_status() -> dict:
+    """Check state of the 4 target note directories without modifying them."""
+    _section("SEMANTIC-NOTE-REFACTOR-STATUS")
+    status = semantic_note_refactor_status()
+    for d in status.get("directories", []):
+        print(f"  {d['directory']}")
+        print(f"    notes: {d['note_count']}  wikilinks: {d['existing_wikilinks']}")
+    return status
+
+
+def cmd_semantic_note_refactor(dry_run: bool = False) -> dict:
+    """Transform metadata-dump notes into readable Markdown with wikilinks."""
+    _section("SEMANTIC-NOTE-REFACTOR")
+    result = run_semantic_note_refactor(dry_run=dry_run)
+    print(f"  dry_run              : {'Yes' if dry_run else 'No'}")
+    print(f"  total_notes_found    : {result['total_notes_found']}")
+    print(f"  total_refactored     : {result['total_refactored']}")
+    print(f"  total_wikilinks_added: {result['total_wikilinks_added']}")
+    print(f"  total_errors         : {result['total_errors']}")
+    for folder, r in result.get("results_by_folder", {}).items():
+        print(f"    {folder}: {r['refactored']}/{r['notes_found']} notes, {r['wikilinks_added']} wikilinks")
+    print("  truth_promotion      : No")
+    print("  files_deleted        : No")
+    print("  runtime_modified     : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 53A — Graph Intelligence
+# ---------------------------------------------------------------------------
+
+def cmd_graph_intelligence_status() -> dict:
+    """Check graph intelligence output status."""
+    _section("GRAPH-INTELLIGENCE-STATUS")
+    status = graph_intelligence_status()
+    print(f"  output_dir    : {status['output_dir']}")
+    print(f"  obsidian_dir  : {status['obsidian_dir']}")
+    for name, info in status.get("outputs", {}).items():
+        exists = "OK" if info["exists"] else "NOT YET CREATED"
+        print(f"  {exists}  {name}")
+    return status
+
+
+def cmd_graph_intelligence() -> dict:
+    """Build graph entity index, link summary, clusters, and orphan report."""
+    _section("GRAPH-INTELLIGENCE")
+    result = build_graph_intelligence()
+    print(f"  notes_scanned      : {result['notes_scanned']}")
+    print(f"  entity_count       : {result['entity_count']}")
+    print(f"  frontier_count     : {result['frontier_count']}")
+    print(f"  linked_notes       : {result['linked_notes']}")
+    print(f"  orphan_notes       : {result['orphan_notes']}")
+    print(f"  graph_density      : {result['graph_density']:.1%}")
+    print(f"  total_wikilinks    : {result['total_wikilinks']}")
+    print(f"  unique_link_targets: {result['unique_link_targets']}")
+    print(f"  cluster_count      : {result['cluster_count']}")
+    print(f"  obsidian_index     : {result['obsidian_index']}")
+    print(f"  output_dir         : {result['output_dir']}")
+    print("  truth_promotion    : No")
+    print("  runtime_modified   : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 53A — Telegram Delivery Audit
+# ---------------------------------------------------------------------------
+
+def cmd_telegram_delivery_audit() -> dict:
+    """Build and print the Telegram delivery audit report."""
+    _section("TELEGRAM-DELIVERY-AUDIT")
+    result = build_delivery_audit()
+    print(f"  audit_path         : {result['audit_path']}")
+    print(f"  total_events       : {result['total_events']}")
+    print(f"  sent_count         : {result['sent_count']}")
+    print(f"  suppressed_total   : {result['suppressed_total']}")
+    print(f"  suppressed_dup     : {result['suppressed_duplicate']}")
+    print(f"  suppressed_ratelim : {result['suppressed_rate_limit']}")
+    print(f"  skipped_total      : {result['skipped_total']}")
+    print(f"  failed_count       : {result['failed_count']}")
+    print(f"  delivery_rate      : {result['delivery_rate']:.1%}")
+    print(f"  marker_updated_at  : {result['marker_updated_at']}")
+    print("  secrets_printed    : No")
+    per_kind = result.get("per_kind_anti_spam_state", [])
+    if per_kind:
+        print("  per_kind_state:")
+        for k in per_kind[:6]:
+            print(f"    [{k['kind']}] last_sent: {k['last_sent_at']}")
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -2862,8 +3081,71 @@ def main() -> None:
     )
     parser.add_argument(
         "--telegram-preview",
-        choices=["research-state", "daily-digest", "proposals", "external-bridge"],
+        choices=[
+            "research-state", "daily-digest", "proposals",
+            "external-bridge", "novel-synthesis", "discovery-bridge",
+        ],
         help="Render a beautiful Telegram preview locally without sending.",
+    )
+    parser.add_argument(
+        "--telegram-delivery-audit",
+        action="store_true",
+        help="Build and print the Telegram delivery audit report.",
+    )
+    parser.add_argument(
+        "--semantic-note-refactor",
+        action="store_true",
+        help="Transform metadata-dump notes into readable Markdown with wikilinks.",
+    )
+    parser.add_argument(
+        "--semantic-note-refactor-dry-run",
+        action="store_true",
+        help="Dry-run of semantic note refactor (compute only, no writes).",
+    )
+    parser.add_argument(
+        "--semantic-note-refactor-status",
+        action="store_true",
+        help="Check state of the 4 target note directories without modifying them.",
+    )
+    parser.add_argument(
+        "--graph-intelligence",
+        action="store_true",
+        help="Build graph entity index, link summary, clusters, and orphan report.",
+    )
+    parser.add_argument(
+        "--graph-intelligence-status",
+        action="store_true",
+        help="Check graph intelligence output status.",
+    )
+    parser.add_argument(
+        "--graph-visual-taxonomy",
+        action="store_true",
+        help="Build graph color groups, color mapping, and filter presets.",
+    )
+    parser.add_argument(
+        "--graph-visual-taxonomy-status",
+        action="store_true",
+        help="Check graph visual taxonomy output status.",
+    )
+    parser.add_argument(
+        "--real-ingestion-status",
+        action="store_true",
+        help="Check real ingestion registry and output status.",
+    )
+    parser.add_argument(
+        "--enable-real-discovery",
+        action="store_true",
+        help="Run real ingestion for all approved providers (YOUTUBE, X, GITHUB, POLYMARKET).",
+    )
+    parser.add_argument(
+        "--real-provider",
+        choices=["GITHUB", "RSS", "YOUTUBE", "X", "POLYMARKET"],
+        help="Run real ingestion for a specific approved provider.",
+    )
+    parser.add_argument(
+        "--real-discovery-dry-run",
+        action="store_true",
+        help="Dry-run of real ingestion (compute only, no notes or JSON written).",
     )
     parser.add_argument(
         "--startup-report",
@@ -3695,6 +3977,18 @@ def main() -> None:
         args.create_frontiers,
         args.synthesis_observatory_status,
         args.synthesis_observatory,
+        args.telegram_delivery_audit,
+        args.semantic_note_refactor,
+        args.semantic_note_refactor_dry_run,
+        args.semantic_note_refactor_status,
+        args.graph_intelligence,
+        args.graph_intelligence_status,
+        args.graph_visual_taxonomy,
+        args.graph_visual_taxonomy_status,
+        args.real_ingestion_status,
+        args.enable_real_discovery,
+        args.real_provider,
+        args.real_discovery_dry_run,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -3814,6 +4108,9 @@ def main() -> None:
 
     if args.telegram_preview:
         cmd_telegram_preview(kind=args.telegram_preview)
+
+    if args.telegram_delivery_audit:
+        cmd_telegram_delivery_audit()
 
     if args.startup_report:
         cmd_startup_report(model_probe=args.model_probe)
@@ -4174,6 +4471,42 @@ def main() -> None:
 
     if args.synthesis_observatory:
         cmd_synthesis_observatory(notify_telegram=args.notify_telegram)
+
+    # Phase 53B — Graph Visual Taxonomy
+    if args.graph_visual_taxonomy_status:
+        cmd_graph_visual_taxonomy_status()
+
+    if args.graph_visual_taxonomy:
+        cmd_graph_visual_taxonomy()
+
+    # Phase 54 — Real External Ingestion
+    if args.real_ingestion_status:
+        cmd_real_ingestion_status()
+
+    if args.real_discovery_dry_run:
+        cmd_real_ingestion(provider=args.real_provider, dry_run=True)
+
+    if args.real_provider and not args.real_discovery_dry_run and not args.enable_real_discovery:
+        cmd_real_ingestion(provider=args.real_provider, dry_run=False)
+
+    if args.enable_real_discovery:
+        cmd_real_ingestion(provider=None, dry_run=False)
+
+    # Phase 53A — Semantic Note Refactor + Graph Intelligence
+    if args.semantic_note_refactor_status:
+        cmd_semantic_note_refactor_status()
+
+    if args.semantic_note_refactor_dry_run:
+        cmd_semantic_note_refactor(dry_run=True)
+
+    if args.semantic_note_refactor:
+        cmd_semantic_note_refactor(dry_run=False)
+
+    if args.graph_intelligence_status:
+        cmd_graph_intelligence_status()
+
+    if args.graph_intelligence:
+        cmd_graph_intelligence()
 
 
 if __name__ == "__main__":

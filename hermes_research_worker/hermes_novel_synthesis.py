@@ -639,34 +639,9 @@ def _write_synthesis_proposal(
 # ---------------------------------------------------------------------------
 
 def format_synthesis_telegram_digest(result: dict[str, Any]) -> str:
-    """Format novel synthesis result as a Telegram digest card."""
-    lines = [
-        "Novel Synthesis",
-        "-" * 16,
-        f"Sources merged: {result.get('total_sources_merged', 0)}",
-        f"Emergent frontiers: {result.get('frontier_count', 0)}",
-        f"Proposals: {result.get('proposal_count', 0)}",
-        "",
-    ]
-
-    top = result.get("top_syntheses", [])
-    if top:
-        lines.append("Top syntheses:")
-        for synth in top[:3]:
-            themes = synth.get("shared_themes", [])
-            hypothesis = synth.get("hypothesis", "")
-            theme_str = " + ".join(themes[:2]) if themes else "unknown themes"
-            lines.append(f"* {theme_str}")
-            if hypothesis:
-                arrow = hypothesis.split("->")[-1].strip() if "->" in hypothesis else hypothesis[:60]
-                lines.append(f"  -> {arrow[:70]}")
-        lines.append("")
-
-    lines += [
-        "Operator review required",
-        "Advisory only - No trading - No replay execution",
-    ]
-    return "\n".join(lines)
+    """Format novel synthesis result as an intelligent Telegram digest card."""
+    from hermes_telegram_formatter import format_novel_synthesis_card
+    return format_novel_synthesis_card(result)
 
 
 # ---------------------------------------------------------------------------

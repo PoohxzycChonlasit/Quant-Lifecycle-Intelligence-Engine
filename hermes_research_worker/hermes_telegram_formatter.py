@@ -219,6 +219,186 @@ def format_external_bridge_card(payload: dict[str, Any]) -> str:
     return "\n".join(lines).strip()
 
 
+def format_novel_synthesis_card(result: dict[str, Any]) -> str:
+    """Intelligent novel synthesis Telegram card — replaces raw counts with readable summary."""
+    total_sources = result.get("total_sources_merged", 0)
+    frontier_count = result.get("frontier_count", 0)
+    proposal_count = result.get("proposal_count", 0)
+    top_syntheses = result.get("top_syntheses", []) or []
+
+    # Collect top themes across all syntheses
+    all_themes: list[str] = []
+    for synth in top_syntheses[:5]:
+        for t in synth.get("shared_themes", [])[:3]:
+            label = t.replace("_", " ").title()
+            if label not in all_themes:
+                all_themes.append(label)
+
+    # Build top frontier label from first synthesis hypothesis
+    top_frontier_line = ""
+    if top_syntheses:
+        hyp = top_syntheses[0].get("hypothesis", "")
+        if "->" in hyp:
+            top_frontier_line = hyp.split("->")[-1].strip()[:72]
+        elif top_syntheses[0].get("shared_themes"):
+            top_frontier_line = " + ".join(top_syntheses[0]["shared_themes"][:3]).replace("_", " ").title()
+
+    source_types = result.get("source_types_merged", []) or []
+    if not source_types and top_syntheses:
+        for synth in top_syntheses[:3]:
+            source_types.extend(synth.get("source_types", []))
+    source_types = list(dict.fromkeys(source_types))
+
+    lines = [
+        "🧠 Novel Synthesis",
+        SEPARATOR,
+    ]
+
+    if total_sources > 0:
+        type_str = ", ".join(source_types[:4]) if source_types else "multiple source types"
+        lines += [
+            f"Merged {total_sources} cognition source{'s' if total_sources != 1 else ''}",
+            f"across {type_str}.",
+        ]
+    else:
+        lines.append("No new synthesis candidates this cycle.")
+
+    if all_themes:
+        lines += ["", "Top themes:"]
+        for theme in all_themes[:4]:
+            lines.append(f"• {theme}")
+
+    if top_frontier_line:
+        lines += ["", f"New frontier: {_short(top_frontier_line, 72)}"]
+
+    # Why it matters: relate to lifecycle/replay domain
+    if total_sources > 0:
+        lines += [
+            "",
+            "Why it matters:",
+            _short(
+                "These convergent themes may explain recurring lifecycle timing gaps, "
+                "replay starvation pressure, or observability blind spots. "
+                "Operator review required before any action.",
+                200,
+            ),
+        ]
+
+    if frontier_count > 0:
+        lines += ["", f"Emergent frontiers created: {frontier_count}"]
+    if proposal_count > 0:
+        lines += [f"Proposals created: {proposal_count}"]
+
+    lines += [
+        "",
+        "📌 Operator action:",
+        "Review the top synthesis frontier before promoting anything.",
+        "",
+        "Advisory only · Unverified · No trading · No replay execution",
+    ]
+    return "\n".join(lines).strip()
+
+
+def format_discovery_bridge_intelligence_card(result: dict[str, Any]) -> str:
+    """Intelligent discovery bridge Telegram card with frontier coverage summary."""
+    candidates_bridged = result.get("candidates_bridged", 0)
+    proposals_created = result.get("proposals_created_count", 0)
+    syntheses = result.get("bridge_syntheses", []) or []
+
+    # Extract real FRONTIER_* references from bridges
+    frontier_hits: dict[str, int] = {}
+    top_bridges: list[dict[str, Any]] = []
+    for bridge in syntheses[:10]:
+        if not isinstance(bridge, dict):
+            continue
+        title = _text(bridge.get("title", "External bridge"))
+        priority = _text(bridge.get("priority", "P2"))
+        provider = _text(bridge.get("discovery_provider", "MOCK"))
+        frontiers = bridge.get("matched_frontiers", []) or []
+        real_frontiers = [
+            f for f in (frontiers if isinstance(frontiers, list) else [])
+            if isinstance(f, str) and f.startswith("FRONTIER_") and "_BRIDGE_" not in f
+        ]
+        for f in real_frontiers:
+            frontier_hits[f] = frontier_hits.get(f, 0) + 1
+        if len(top_bridges) < 4:
+            top_bridges.append({
+                "title": title,
+                "priority": priority,
+                "provider": provider,
+                "frontier": real_frontiers[0] if real_frontiers else "none",
+            })
+
+    lines = [
+        "🌉 Discovery Bridge",
+        SEPARATOR,
+    ]
+
+    if candidates_bridged:
+        lines += [
+            f"Bridged {candidates_bridged} discovery candidate{'s' if candidates_bridged != 1 else ''} "
+            "to internal cognition frontiers.",
+        ]
+    else:
+        lines.append("No new discovery bridges this cycle.")
+
+    if top_bridges:
+        lines += ["", "Top bridges:"]
+        for b in top_bridges:
+            frontier_label = b["frontier"].replace("FRONTIER_", "").replace("_", " ").title()
+            lines.append(f"• {_short(b['title'], 56)} → {frontier_label}")
+            lines.append(f"  Priority: {b['priority']} | Provider: {b['provider']}")
+
+    if frontier_hits:
+        lines += ["", "Frontier coverage:"]
+        for frontier, count in sorted(frontier_hits.items(), key=lambda x: -x[1])[:4]:
+            label = frontier.replace("FRONTIER_", "").replace("_", " ").title()
+            lines.append(f"• {label} ({count} bridge{'s' if count != 1 else ''})")
+
+    if proposals_created:
+        lines += ["", f"Proposals created: {proposals_created}"]
+
+    lines += [
+        "",
+        "📌 Operator action:",
+        "Review top-priority bridges. Source validation required before promoting.",
+        "",
+        "Advisory only · No trading · No replay execution",
+    ]
+    return "\n".join(lines).strip()
+
+
+def format_attention_queue_card(queue_data: dict[str, Any]) -> str:
+    """Intelligent attention queue Telegram card."""
+    items = queue_data.get("attention_queue", []) or []
+    top_n = items[:5]
+    total = len(items)
+    lines = [
+        "🎯 Attention Queue",
+        SEPARATOR,
+        f"{total} item{'s' if total != 1 else ''} awaiting review.",
+        "",
+    ]
+    if top_n:
+        lines.append("Top items:")
+        for item in top_n:
+            if not isinstance(item, dict):
+                continue
+            title = _short(item.get("title", "Unknown item"), 68)
+            score = item.get("score", item.get("priority_score", "?"))
+            lines.append(f"• {title}")
+            lines.append(f"  Score: {score}")
+    else:
+        lines.append("• No items in attention queue.")
+    lines += [
+        "",
+        "📌 Review highest-score items first.",
+        "",
+        AUTHORITY_FOOTER,
+    ]
+    return "\n".join(lines).strip()
+
+
 def anti_spam_decision(
     kind: str,
     message: str,
