@@ -78,6 +78,7 @@ Medium. The folder structure is intentionally created from the Phase 2 operator 
 - `39_STRATEGIC_ROUTING` - strategic operator routing, leverage zones, and bottleneck analysis.
 - `40_LONG_HORIZON_CONTINUITY` - theory persistence, contradiction lifespan, and frontier durability.
 - `50_EXTERNAL_RESEARCH` - governed manually curated external research ingestion, source registry, and unverified external weak-signal drafts.
+- `55_QUANT_LEARNING_OS` - curated quantitative learning curriculum, formulas, papers, and frontiers.
 - `90_MASTER_INDEX` - master indexes and compact state.
 - `99_ARCHIVE` - retired or superseded notes.
 
@@ -322,6 +323,15 @@ Medium. The folder structure is intentionally created from the Phase 2 operator 
 - [[THEORY_PERSISTENCE_ANALYSIS]]
 - [[CONTRADICTION_LIFESPAN_ANALYSIS]]
 - [[FRONTIER_DURABILITY_ANALYSIS]]
+
+## Active Notes (Phase 55 — 2026-05-23)
+
+### `55_QUANT_LEARNING_OS`
+- [[01_MARKET_MICROSTRUCTURE/order_book_imbalance|Order Book Imbalance]] — volume asymmetry price signals
+- [[02_INVENTORY_MODELS/avellaneda_stoikov|Avellaneda Stoikov]] — optimal market making with inventory skew
+- [[03_REPLAY_INTELLIGENCE/replay_starvation|Replay Starvation]] — replay queue starvation and backtesting drift
+- [[04_PREDICTION_MARKETS/resolver_risk|Resolver Risk]] — resolution timing lag and dispute probabilities
+- [[11_FORMULAS/obi|Order Book Imbalance (Formula)]] — mathematical formulations of OBI, microprice, and Hawkes processes
 
 ---
 
