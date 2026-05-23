@@ -602,6 +602,170 @@ def format_attention_status_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_memory_decay_card(result: dict[str, Any]) -> str:
+    """Format memory decay status as a Telegram card."""
+    if result.get("status") == "NOT_RUN":
+        return _join(
+            f"{SEPARATOR}",
+            "MEMORY DECAY STATUS",
+            SEPARATOR,
+            "Status: NOT_RUN",
+            "Run --memory-decay-status to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    if result.get("status") == "ERROR":
+        return _join(
+            f"{SEPARATOR}",
+            "MEMORY DECAY STATUS",
+            SEPARATOR,
+            "Status: ERROR",
+            result.get("message", ""),
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+    health = result.get("overall_health", "UNKNOWN")
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    state_counts = result.get("state_counts", {})
+    total = result.get("total_scored_notes", 0)
+    stale_pct = result.get("stale_pct", 0.0)
+    archive_count = result.get("archive_candidate_count", 0)
+    avg_score = result.get("avg_decay_score", 0.0)
+
+    return _join(
+        f"{SEPARATOR}",
+        f"MEMORY DECAY STATUS — {health}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"Scored notes: {total}  Avg score: {avg_score:.1f}",
+        "",
+        "State distribution:",
+        f"  ACTIVE={state_counts.get('ACTIVE', 0)}  "
+        f"COOLING={state_counts.get('COOLING', 0)}  "
+        f"STALE={state_counts.get('STALE', 0)}  "
+        f"ARCHIVED={state_counts.get('ARCHIVED', 0)}",
+        "",
+        f"Stale: {stale_pct:.1f}%  Archive candidates: {archive_count}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_ontology_pressure_card(result: dict[str, Any]) -> str:
+    """Format ontology pressure status as a Telegram card."""
+    if result.get("status") == "NOT_RUN":
+        return _join(
+            f"{SEPARATOR}",
+            "ONTOLOGY PRESSURE STATUS",
+            SEPARATOR,
+            "Status: NOT_RUN",
+            "Run --ontology-pressure to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    if result.get("status") == "ERROR":
+        return _join(
+            f"{SEPARATOR}",
+            "ONTOLOGY PRESSURE STATUS",
+            SEPARATOR,
+            "Status: ERROR",
+            result.get("message", ""),
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+    health = result.get("overall_health", "UNKNOWN")
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    states = result.get("pressure_states", {})
+    metrics = result.get("tracked_metrics", {})
+
+    def _state_line(label: str, key: str, metric_key: str, unit: str = "") -> str:
+        state = states.get(key, "?")
+        val = metrics.get(metric_key, "?")
+        return f"  {label}: {state} ({val}{unit})"
+
+    return _join(
+        f"{SEPARATOR}",
+        f"ONTOLOGY PRESSURE — {health}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        "",
+        "Pressure states:",
+        _state_line("Entity capacity", "ENTITY_CAPACITY", "entity_count", " entities"),
+        _state_line("Memory debt", "ENTITY_MEMORY_DEBT", "note_count", " notes"),
+        _state_line("Entity pressure", "ENTITY_PRESSURE", "decision_volume", " decisions"),
+        _state_line("Frontier pressure", "FRONTIER_PRESSURE", "frontier_count", " frontiers"),
+        _state_line("Queue pressure", "QUEUE_PRESSURE", "external_queue_size", " notes"),
+        f"  Graph pressure: {states.get('GRAPH_PRESSURE', '?')}",
+        _state_line("Ext research", "EXTERNAL_RESEARCH_PRESSURE", "external_queue_size", " notes"),
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_cognition_compression_card(result: dict[str, Any]) -> str:
+    """Format cognition compression + graph repair status as a Telegram card."""
+    if result.get("status") == "NOT_RUN":
+        return _join(
+            f"{SEPARATOR}",
+            "COGNITION COMPRESSION STATUS",
+            SEPARATOR,
+            "Status: NOT_RUN",
+            "Run --compression-status to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    if result.get("status") == "ERROR":
+        return _join(
+            f"{SEPARATOR}",
+            "COGNITION COMPRESSION STATUS",
+            SEPARATOR,
+            "Status: ERROR",
+            result.get("message", ""),
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+    c_state = result.get("compression_state", "UNKNOWN")
+    g_health = result.get("graph_health", "UNKNOWN")
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    total_scanned = result.get("total_notes_scanned", 0)
+    dup_pairs = result.get("duplicate_pair_count", 0)
+    candidates = result.get("compression_candidate_count", 0)
+    ext_repeats = result.get("external_repeat_count", 0)
+    density = result.get("cluster_density_avg", 0.0)
+    orphan_ratio = result.get("orphan_ratio", 0.0)
+    broken_chains = result.get("broken_entity_chains", 0)
+    isolated_frontiers = result.get("isolated_frontiers", 0)
+    gov_gaps = result.get("governance_gaps", 0)
+    bidir = result.get("bidirectional_density", 0.0)
+
+    return _join(
+        f"{SEPARATOR}",
+        f"COGNITION COMPRESSION — {c_state}",
+        f"GRAPH REPAIR — {g_health}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"Notes scanned: {total_scanned}",
+        "",
+        "Compression:",
+        f"  Duplicate pairs: {dup_pairs}",
+        f"  Candidates: {candidates}",
+        f"  External repeats: {ext_repeats}",
+        f"  Avg cluster density: {density:.4f}",
+        "",
+        "Graph repair:",
+        f"  Orphan ratio: {orphan_ratio:.3f}",
+        f"  Broken entity chains: {broken_chains}",
+        f"  Isolated frontiers: {isolated_frontiers}",
+        f"  Governance gaps: {gov_gaps}",
+        f"  Bidirectional density: {bidir:.4f}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def write_telegram_preview(kind: str, message: str, *, preview_path: Path | None = None) -> dict[str, Any]:
     path = preview_path or TELEGRAM_OUTPUT_DIR / f"latest_{kind.replace('-', '_')}_preview.md"
     path.parent.mkdir(parents=True, exist_ok=True)

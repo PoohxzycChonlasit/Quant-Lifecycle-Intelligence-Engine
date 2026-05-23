@@ -67,12 +67,28 @@ from hermes_telegram_formatter import (
     format_attention_status_card,
     format_daily_digest_card,
     format_external_bridge_card,
+    format_memory_decay_card,
+    format_ontology_pressure_card,
     format_proposal_cards,
     write_telegram_preview,
 )
 from research_attention_engine import (
     attention_status_check,
     build_attention_status,
+)
+from memory_decay_engine import (
+    build_memory_decay_status,
+    memory_decay_status_check,
+    stale_report_check,
+    archive_candidates_check,
+    memory_pressure_check,
+)
+from ontology_pressure_monitor import (
+    build_ontology_pressure_status,
+    ontology_pressure_check,
+    entity_capacity_check,
+    memory_debt_check,
+    growth_pressure_check,
 )
 from hermes_background_runtime import (
     request_stop,
@@ -172,9 +188,20 @@ from decision_link_enrichment import (
     run_link_enrichment,
 )
 from hermes_telegram_formatter import (
+    format_cognition_compression_card,
     format_decision_memory_card,
     format_decision_graph_card,
     format_link_enrichment_card,
+)
+from cognition_compression_engine import (
+    build_compression_status,
+    compression_status_check,
+    duplicate_report_check,
+)
+from graph_repair_monitor import (
+    build_graph_repair_status,
+    graph_repair_status_check,
+    orphan_clusters_check,
 )
 from hermes_telegram_delivery_audit import (
     build_delivery_audit,
@@ -3237,6 +3264,264 @@ def cmd_attention_summary(notify_telegram: bool = False) -> dict:
     return result
 
 
+# ---------------------------------------------------------------------------
+# Phase 59C — Memory Decay commands
+# ---------------------------------------------------------------------------
+
+def cmd_memory_decay_status(notify_telegram: bool = False) -> dict:
+    """Read-only status of last saved memory decay outputs. No vault scan."""
+    _section("MEMORY-DECAY-STATUS")
+    status = memory_decay_status_check()
+    print(f"  status                   : {status.get('status', 'UNKNOWN')}")
+    print(f"  overall_health           : {status.get('overall_health', 'UNKNOWN')}")
+    print(f"  generated_at             : {status.get('generated_at', 'N/A')}")
+    print(f"  total_scored_notes       : {status.get('total_scored_notes', 'N/A')}")
+    print(f"  avg_decay_score          : {status.get('avg_decay_score', 'N/A')}")
+    print(f"  stale_pct                : {status.get('stale_pct', 'N/A')}")
+    print(f"  archive_candidate_count  : {status.get('archive_candidate_count', 'N/A')}")
+    if notify_telegram:
+        message = format_memory_decay_card(status)
+        anti_spam = anti_spam_decision("memory-decay-status", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        status["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+    else:
+        print("  notify_telegram          : No")
+    print("  runtime_modified         : No")
+    print("  vault_modified           : No")
+    return status
+
+
+def cmd_memory_stale_report() -> dict:
+    """Read-only stale memory report from last saved outputs."""
+    _section("MEMORY-STALE-REPORT")
+    result = stale_report_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  stale_count              : {result.get('stale_count', 'N/A')}")
+    print(f"  stale_pct                : {result.get('stale_pct', 'N/A')}")
+    stale_notes = result.get("stale_notes", [])
+    if stale_notes:
+        print(f"  top stale notes:")
+        for n in stale_notes[:5]:
+            print(f"    [{n.get('decay_state','?')}] {n.get('note_name','?')} score={n.get('decay_score','?')}")
+    print("  vault_modified           : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_memory_archive_candidates() -> dict:
+    """Read-only archive candidates list from last saved outputs."""
+    _section("MEMORY-ARCHIVE-CANDIDATES")
+    result = archive_candidates_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  archive_candidate_count  : {result.get('archive_candidate_count', 'N/A')}")
+    candidates = result.get("candidates", [])
+    if candidates:
+        print(f"  candidates (top 10):")
+        for c in candidates[:10]:
+            print(f"    [{c.get('decay_state','?')}] {c.get('note_name','?')} score={c.get('decay_score','?')}")
+    print("  advisory_only            : True")
+    print("  vault_modified           : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_memory_pressure() -> dict:
+    """Read-only memory pressure check from last saved outputs."""
+    _section("MEMORY-PRESSURE")
+    result = memory_pressure_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  overall_health           : {result.get('overall_health', 'N/A')}")
+    print(f"  stale_pct                : {result.get('stale_pct', 'N/A')}")
+    print(f"  stale_count              : {result.get('stale_count', 'N/A')}")
+    print(f"  archived_count           : {result.get('archived_count', 'N/A')}")
+    print(f"  avg_decay_score          : {result.get('avg_decay_score', 'N/A')}")
+    print("  vault_modified           : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 59D — Ontology Pressure commands
+# ---------------------------------------------------------------------------
+
+def cmd_ontology_pressure(notify_telegram: bool = False) -> dict:
+    """Scan vault and build full ontology pressure status. Writes 5 JSON outputs."""
+    _section("ONTOLOGY-PRESSURE")
+    result = build_ontology_pressure_status()
+    states = result.get("pressure_states", {})
+    metrics = result.get("tracked_metrics", {})
+    print(f"  overall_health           : {result.get('overall_health', 'UNKNOWN')}")
+    print(f"  note_count               : {metrics.get('note_count', 0)}")
+    print(f"  entity_count             : {metrics.get('entity_count', 0)}")
+    print(f"  frontier_count           : {metrics.get('frontier_count', 0)}")
+    print(f"  external_queue_size      : {metrics.get('external_queue_size', 0)}")
+    print(f"  decision_volume          : {metrics.get('decision_volume', 0)}")
+    print(f"  contradiction_volume     : {metrics.get('contradiction_volume', 0)}")
+    print(f"  ENTITY_CAPACITY          : {states.get('ENTITY_CAPACITY', '?')}")
+    print(f"  ENTITY_MEMORY_DEBT       : {states.get('ENTITY_MEMORY_DEBT', '?')}")
+    print(f"  ENTITY_PRESSURE          : {states.get('ENTITY_PRESSURE', '?')}")
+    print(f"  FRONTIER_PRESSURE        : {states.get('FRONTIER_PRESSURE', '?')}")
+    print(f"  QUEUE_PRESSURE           : {states.get('QUEUE_PRESSURE', '?')}")
+    print(f"  GRAPH_PRESSURE           : {states.get('GRAPH_PRESSURE', '?')}")
+    print(f"  EXTERNAL_RESEARCH        : {states.get('EXTERNAL_RESEARCH_PRESSURE', '?')}")
+    print("  runtime_modified         : No")
+    print("  entity_created           : No")
+    print("  ontology_expanded        : No")
+    print("  vault_modified           : No")
+    if notify_telegram:
+        status_for_card = ontology_pressure_check()
+        message = format_ontology_pressure_card(status_for_card)
+        anti_spam = anti_spam_decision("ontology-pressure", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+    else:
+        print("  notify_telegram          : No")
+    return result
+
+
+def cmd_entity_capacity() -> dict:
+    """Read-only entity capacity check from last saved outputs."""
+    _section("ENTITY-CAPACITY")
+    result = entity_capacity_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  pressure_state           : {result.get('pressure_state', 'N/A')}")
+    print(f"  entity_count             : {result.get('entity_count', 'N/A')}")
+    print(f"  capacity_pct             : {result.get('capacity_pct', 'N/A')}%")
+    names = result.get("entity_names", [])
+    if names:
+        print(f"  entities: {', '.join(names)}")
+    print("  entity_created           : No")
+    print("  vault_modified           : No")
+    return result
+
+
+def cmd_memory_debt() -> dict:
+    """Read-only memory debt check from last saved outputs."""
+    _section("MEMORY-DEBT")
+    result = memory_debt_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  pressure_state           : {result.get('pressure_state', 'N/A')}")
+    print(f"  note_count               : {result.get('note_count', 'N/A')}")
+    print(f"  external_queue_size      : {result.get('external_queue_size', 'N/A')}")
+    print(f"  external_queue_share_pct : {result.get('external_queue_share_pct', 'N/A')}%")
+    print(f"  decision_volume          : {result.get('decision_volume', 'N/A')}")
+    print("  vault_modified           : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_growth_pressure() -> dict:
+    """Read-only growth pressure check from last saved outputs."""
+    _section("GROWTH-PRESSURE")
+    result = growth_pressure_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  growth_pressure_label    : {result.get('growth_pressure_label', 'N/A')}")
+    print(f"  note_count               : {result.get('note_count', 'N/A')}")
+    print(f"  external_queue_size      : {result.get('external_queue_size', 'N/A')}")
+    print(f"  external_queue_pct       : {result.get('external_queue_pct', 'N/A')}%")
+    print(f"  decision_volume          : {result.get('decision_volume', 'N/A')}")
+    print(f"  frontier_count           : {result.get('frontier_count', 'N/A')}")
+    print(f"  active_folder_count      : {result.get('active_folder_count', 'N/A')}")
+    print("  vault_modified           : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_compression_status(notify_telegram: bool = False) -> dict:
+    """Build compression status and write 4 JSON outputs. Advisory only."""
+    _section("COMPRESSION-STATUS")
+    result = build_compression_status()
+    print(f"  compression_state        : {result.get('compression_state', 'UNKNOWN')}")
+    print(f"  total_notes_scanned      : {result.get('total_notes_scanned', 0)}")
+    print(f"  duplicate_pair_count     : {result.get('duplicate_pair_count', 0)}")
+    print(f"  compression_candidate_count: {result.get('compression_candidate_count', 0)}")
+    print(f"  external_repeat_count    : {result.get('external_repeat_count', 0)}")
+    print(f"  cluster_density_avg      : {result.get('cluster_density_avg', 0.0):.4f}")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    if notify_telegram:
+        message = format_cognition_compression_card(result)
+        anti_spam = anti_spam_decision("compression-status", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+    else:
+        print("  notify_telegram          : No")
+    return result
+
+
+def cmd_duplicate_report() -> dict:
+    """Read-only duplicate report check from last saved outputs."""
+    _section("DUPLICATE-REPORT")
+    result = duplicate_report_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  pair_count               : {result.get('pair_count', 0)}")
+    pairs = result.get("pairs", [])
+    if pairs:
+        print(f"  top_pair                 : {pairs[0].get('note_a', '')} ~ {pairs[0].get('note_b', '')} ({pairs[0].get('similarity', 0.0):.3f})")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_graph_repair_status(notify_telegram: bool = False) -> dict:
+    """Build graph repair status and write 4 JSON outputs. Advisory only."""
+    _section("GRAPH-REPAIR-STATUS")
+    result = build_graph_repair_status()
+    print(f"  graph_health             : {result.get('graph_health', 'UNKNOWN')}")
+    print(f"  total_notes_scanned      : {result.get('total_notes_scanned', 0)}")
+    print(f"  orphan_count             : {result.get('orphan_count', 0)}")
+    print(f"  orphan_ratio             : {result.get('orphan_ratio', 0.0):.3f}")
+    print(f"  orphan_cluster_count     : {result.get('orphan_cluster_count', 0)}")
+    print(f"  broken_entity_chains     : {result.get('broken_entity_chains', 0)}")
+    print(f"  isolated_frontiers       : {result.get('isolated_frontiers', 0)}")
+    print(f"  governance_gaps          : {result.get('governance_gaps', 0)}")
+    print(f"  bidirectional_density    : {result.get('bidirectional_density', 0.0):.4f}")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    if notify_telegram:
+        message = format_cognition_compression_card(result)
+        anti_spam = anti_spam_decision("graph-repair-status", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+    else:
+        print("  notify_telegram          : No")
+    return result
+
+
+def cmd_orphan_clusters() -> dict:
+    """Read-only orphan cluster check from last saved outputs."""
+    _section("ORPHAN-CLUSTERS")
+    result = orphan_clusters_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  cluster_count            : {result.get('cluster_count', 0)}")
+    clusters = result.get("clusters", [])
+    for c in clusters[:5]:
+        print(f"  cluster                  : {c.get('folder', '?')} ({c.get('size', 0)} orphans)")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -4334,6 +4619,86 @@ def main() -> None:
         ),
     )
 
+    # Phase 59C — Memory Decay Engine
+    parser.add_argument(
+        "--memory-decay-status",
+        action="store_true",
+        help=(
+            "Read-only status of last saved memory decay outputs. "
+            "Shows overall health, scored notes, stale percentage, archive candidates. No vault scan."
+        ),
+    )
+    parser.add_argument(
+        "--memory-stale-report",
+        action="store_true",
+        help="Read-only stale memory report. Lists STALE-state notes sorted by decay score.",
+    )
+    parser.add_argument(
+        "--memory-archive-candidates",
+        action="store_true",
+        help="Read-only archive candidates list. Advisory only -- no vault mutations.",
+    )
+    parser.add_argument(
+        "--memory-pressure",
+        action="store_true",
+        help="Read-only memory decay pressure check. Shows decay pressure label and stale percentage.",
+    )
+
+    # Phase 59D — Ontology Pressure Monitor
+    parser.add_argument(
+        "--ontology-pressure",
+        action="store_true",
+        help=(
+            "Scan vault and build full ontology pressure status. "
+            "Writes 5 JSON outputs to outputs/ontology_pressure/. Advisory only."
+        ),
+    )
+    parser.add_argument(
+        "--entity-capacity",
+        action="store_true",
+        help="Read-only entity capacity check from last saved outputs.",
+    )
+    parser.add_argument(
+        "--memory-debt",
+        action="store_true",
+        help="Read-only memory debt check from last saved outputs.",
+    )
+    parser.add_argument(
+        "--growth-pressure",
+        action="store_true",
+        help="Read-only growth pressure check from last saved outputs.",
+    )
+
+    # Phase 59E — Cognition Compression + Graph Repair
+    parser.add_argument(
+        "--compression-status",
+        action="store_true",
+        help=(
+            "Scan vault for near-duplicate notes, repeated external research, "
+            "and compression candidates. Writes 4 JSON outputs to "
+            "outputs/compression/. Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--duplicate-report",
+        action="store_true",
+        help="Read-only duplicate report check from last saved outputs/compression/duplicate_report.json.",
+    )
+    parser.add_argument(
+        "--graph-repair-status",
+        action="store_true",
+        help=(
+            "Scan vault graph for orphan notes, broken entity chains, "
+            "isolated frontiers, and governance gaps. Writes 4 JSON outputs to "
+            "outputs/graph_repair/. Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--orphan-clusters",
+        action="store_true",
+        help="Read-only orphan cluster check from last saved outputs/graph_repair/orphan_clusters.json.",
+    )
+
     # Phase 58D — Decision Link Enrichment
     parser.add_argument(
         "--decision-link-enrich-status",
@@ -4539,6 +4904,18 @@ def main() -> None:
         args.decision_link_enrich,
         args.attention_status,
         args.attention_summary,
+        args.memory_decay_status,
+        args.memory_stale_report,
+        args.memory_archive_candidates,
+        args.memory_pressure,
+        args.ontology_pressure,
+        args.entity_capacity,
+        args.memory_debt,
+        args.growth_pressure,
+        args.compression_status,
+        args.duplicate_report,
+        args.graph_repair_status,
+        args.orphan_clusters,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -5113,6 +5490,44 @@ def main() -> None:
 
     if args.attention_summary:
         cmd_attention_summary(notify_telegram=args.notify_telegram)
+
+    # Phase 59C — Memory Decay Engine
+    if args.memory_decay_status:
+        cmd_memory_decay_status(notify_telegram=args.notify_telegram)
+
+    if args.memory_stale_report:
+        cmd_memory_stale_report()
+
+    if args.memory_archive_candidates:
+        cmd_memory_archive_candidates()
+
+    if args.memory_pressure:
+        cmd_memory_pressure()
+
+    # Phase 59D — Ontology Pressure Monitor
+    if args.ontology_pressure:
+        cmd_ontology_pressure(notify_telegram=args.notify_telegram)
+
+    if args.entity_capacity:
+        cmd_entity_capacity()
+
+    if args.memory_debt:
+        cmd_memory_debt()
+
+    if args.growth_pressure:
+        cmd_growth_pressure()
+
+    if args.compression_status:
+        cmd_compression_status(notify_telegram=args.notify_telegram)
+
+    if args.duplicate_report:
+        cmd_duplicate_report()
+
+    if args.graph_repair_status:
+        cmd_graph_repair_status(notify_telegram=args.notify_telegram)
+
+    if args.orphan_clusters:
+        cmd_orphan_clusters()
 
 
 if __name__ == "__main__":
