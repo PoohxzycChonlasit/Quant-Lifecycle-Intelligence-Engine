@@ -1,7 +1,7 @@
 # QUANT_RESEARCH_OS — Governance and Doctrine Layer
 
-**Phase 3 — Governance Layer**
-**Created:** 2026-05-18
+**Phase 3 — Governance Layer** · **Research Governance OS stack: 2026-05-23**  
+**Created:** 2026-05-18  
 **Authority Level:** Research governance only. No runtime authority.
 
 ---
@@ -11,6 +11,27 @@
 QUANT_RESEARCH_OS is the governance, doctrine, and safety layer for all AI agents operating within the Quant Lifecycle Intelligence Engine workspace. It defines the rules, boundaries, and cognitive protocols that govern how research is conducted, how evidence is managed, and how agents must behave.
 
 This layer has **no runtime authority**. It cannot modify trading behavior, execute orders, handle wallets, or influence live execution in any way. It is a document layer, not an execution layer.
+
+This layer is a **governed cognition system**, not a note vault. Structural truth lives here before scattered Obsidian rules.
+
+**Governance architect entry:** [[SKILL]] → [[RESEARCH_OS_TOPOLOGY]] → domain policy for the task.
+
+**Topology source of truth:** [[RESEARCH_OS_TOPOLOGY]] — update first; then align `RESEARCH_STATE`, `17_CANONICAL_ENTITIES`, and `RESEARCH_TASK_QUEUE`.
+
+### Research Governance OS document stack (2026-05-23)
+
+| Document | Role |
+|----------|------|
+| [[SKILL]] | Cursor identity, philosophy, boundaries |
+| [[RESEARCH_OS_TOPOLOGY]] | Entities, layers, capacity, debt, pressure, lineage, baseline |
+| [[GOVERNANCE_RULES]] | Authority model and prohibitions |
+| [[MEMORY_GROWTH_POLICY]] | Sustainable memory expansion |
+| [[ENTITY_GOVERNANCE]] | Canonical entities, promotion, retirement |
+| [[CONTRADICTION_POLICY]] | Conflict visibility and resolution |
+| [[FRONTIER_TOPOLOGY]] | Frontier caps and graph discipline |
+| [[DECISION_MEMORY_ARCHITECTURE]] | Durable decisions and Hermes capture |
+| [[COGNITION_LAYER_POLICY]] | Hermes / synthesis boundaries |
+| [[ANTI_ENTROPY_SYSTEMS]] | Entropy enemies and control map |
 
 Core doctrine:
 
@@ -44,6 +65,16 @@ Folder structure covered by this layer:
 ```
 QUANT_RESEARCH_OS/
 ├── README.md                            ← This file
+├── SKILL.md                             ← Research Governance Architect skill
+├── RESEARCH_OS_TOPOLOGY.md              ← Topology source of truth
+├── GOVERNANCE_RULES.md
+├── MEMORY_GROWTH_POLICY.md
+├── ENTITY_GOVERNANCE.md
+├── CONTRADICTION_POLICY.md
+├── FRONTIER_TOPOLOGY.md
+├── DECISION_MEMORY_ARCHITECTURE.md
+├── COGNITION_LAYER_POLICY.md
+├── ANTI_ENTROPY_SYSTEMS.md
 ├── MASTER_QUANT_OS_INDEX.md             ← Navigation index
 ├── PHASE_3_REPORT.md                    ← Phase 3 delivery record
 │
@@ -135,6 +166,9 @@ Known failure modes and mitigations:
 
 ## Related Links
 
+- [[SKILL]]
+- [[RESEARCH_OS_TOPOLOGY]]
+- [[ANTI_ENTROPY_SYSTEMS]]
 - [[MASTER_QUANT_OS_INDEX]]
 - [[SAFETY_GOVERNANCE]]
 - [[RUNTIME_BOUNDARIES]]

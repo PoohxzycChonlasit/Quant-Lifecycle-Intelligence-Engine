@@ -64,10 +64,15 @@ from hermes_notifications import (
 from hermes_telegram_formatter import (
     anti_spam_decision,
     ensure_utf8_stdout,
+    format_attention_status_card,
     format_daily_digest_card,
     format_external_bridge_card,
     format_proposal_cards,
     write_telegram_preview,
+)
+from research_attention_engine import (
+    attention_status_check,
+    build_attention_status,
 )
 from hermes_background_runtime import (
     request_stop,
@@ -3161,6 +3166,77 @@ def cmd_decision_link_enrich_status() -> dict:
     return status
 
 
+# ---------------------------------------------------------------------------
+# Phase 59A — Research Attention Engine
+# ---------------------------------------------------------------------------
+
+def cmd_attention_status() -> dict:
+    """Read-only status of last saved attention outputs. No vault scan."""
+    _section("ATTENTION-STATUS")
+    status = attention_status_check()
+    print(f"  status                   : {status['status']}")
+    print(f"  overall_health           : {status.get('overall_health', 'UNKNOWN')}")
+    print(f"  generated_at             : {status.get('generated_at', 'N/A')}")
+    print(f"  memory_pressure          : {status.get('memory_pressure_label', 'N/A')}")
+    print(f"  frontier_pressure        : {status.get('frontier_pressure_label', 'N/A')}")
+    print(f"  stale_memory             : {status.get('stale_memory_label', 'N/A')}")
+    print(f"  operator_load            : {status.get('operator_load_label', 'N/A')}")
+    print(f"  budget                   : {status.get('budget_label', 'N/A')}")
+    tier_counts = status.get("tier_folder_counts", {})
+    if tier_counts:
+        print(f"  tiers                    : ACTIVE={tier_counts.get('ACTIVE',0)} "
+              f"HOT={tier_counts.get('HOT',0)} WARM={tier_counts.get('WARM',0)} "
+              f"COLD={tier_counts.get('COLD',0)} ARCHIVED={tier_counts.get('ARCHIVED',0)}")
+    print("  runtime_modified         : No")
+    print("  trading_modified         : No")
+    print("  replay_modified          : No")
+    return status
+
+
+def cmd_attention_summary(notify_telegram: bool = False) -> dict:
+    """Scan vault and build full attention status. Writes governance outputs."""
+    _section("ATTENTION-SUMMARY")
+    result = build_attention_status()
+    pressure = result.get("pressure", {})
+    operator = result.get("operator", {})
+    budget = result.get("budget", {})
+    tier_counts = budget.get("tier_folder_counts", {})
+    print(f"  overall_health           : {result.get('overall_health', 'UNKNOWN')}")
+    print(f"  total_notes              : {pressure.get('total_notes', 0)}")
+    print(f"  memory_pressure          : {pressure.get('memory_pressure_label', 'N/A')}")
+    print(f"  frontier_count           : {pressure.get('frontier_count', 0)}")
+    print(f"  frontier_pressure        : {pressure.get('frontier_pressure_label', 'N/A')}")
+    print(f"  contradiction_count      : {pressure.get('contradiction_count', 0)}")
+    print(f"  stale_memory_pct         : {pressure.get('stale_memory_pct', 0)}%")
+    print(f"  stale_memory             : {pressure.get('stale_memory_label', 'N/A')}")
+    print(f"  operator_load            : {operator.get('operator_load', 0)}")
+    print(f"  operator_load_label      : {operator.get('operator_load_label', 'N/A')}")
+    print(f"  active_folders           : {budget.get('active_folders', 0)}")
+    print(f"  budget_remaining         : {budget.get('active_budget_remaining', 0)}")
+    print(f"  budget_label             : {budget.get('budget_label', 'N/A')}")
+    print(f"  ACTIVE={tier_counts.get('ACTIVE',0)} HOT={tier_counts.get('HOT',0)} "
+          f"WARM={tier_counts.get('WARM',0)} COLD={tier_counts.get('COLD',0)} "
+          f"ARCHIVED={tier_counts.get('ARCHIVED',0)}")
+    print("  runtime_modified         : No")
+    print("  trading_modified         : No")
+    print("  replay_modified          : No")
+    notification = None
+    if notify_telegram:
+        message = format_attention_status_card(result)
+        anti_spam = anti_spam_decision("attention-summary", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+        print(f"  notification_sent        : {'Yes' if notification.get('notification_sent') else 'No'}")
+    else:
+        print("  notify_telegram          : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -4239,6 +4315,25 @@ def main() -> None:
         help="Required when --decision-move targets INVALIDATED. Name the contradicting evidence.",
     )
 
+    # Phase 59A — Research Attention Engine
+    parser.add_argument(
+        "--attention-status",
+        action="store_true",
+        help=(
+            "Read-only status of last saved attention outputs. "
+            "Shows overall health, pressure labels, and tier distribution. No vault scan."
+        ),
+    )
+    parser.add_argument(
+        "--attention-summary",
+        action="store_true",
+        help=(
+            "Scan vault and build full attention status. "
+            "Writes attention_status.json, attention_budget.json, memory_pressure.json "
+            "to outputs/governance/. Use --notify-telegram for Telegram digest."
+        ),
+    )
+
     # Phase 58D — Decision Link Enrichment
     parser.add_argument(
         "--decision-link-enrich-status",
@@ -4442,6 +4537,8 @@ def main() -> None:
         args.decision_graph,
         args.decision_link_enrich_status,
         args.decision_link_enrich,
+        args.attention_status,
+        args.attention_summary,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -5009,6 +5106,13 @@ def main() -> None:
 
     if args.decision_link_enrich:
         cmd_decision_link_enrich(notify_telegram=args.notify_telegram)
+
+    # Phase 59A — Research Attention Engine
+    if args.attention_status:
+        cmd_attention_status()
+
+    if args.attention_summary:
+        cmd_attention_summary(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":

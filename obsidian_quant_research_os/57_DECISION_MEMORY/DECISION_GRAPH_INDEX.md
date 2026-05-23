@@ -4,11 +4,11 @@ phase: 58C
 scope: research_only
 authority: advisory_only
 
-_Generated: 2026-05-23T12:00:14Z_
+_Generated: 2026-05-23T12:59:17Z_
 
 ## Summary
 
-- Total decision records: 89
+- Total decision records: 98
 - Linked frontiers: 6
 - Linked reasoning chains: 4
 - Linked synthesis notes: 6
@@ -18,12 +18,12 @@ _Generated: 2026-05-23T12:00:14Z_
 
 | State | Count | Classification |
 |---|---|---|
-| DRAFT | 0 | weak_signal |
-| PROPOSED | 0 | pending_review |
-| UNDER_REVIEW | 0 | active_attention |
+| DRAFT | 6 | weak_signal |
+| PROPOSED | 1 | pending_review |
+| UNDER_REVIEW | 1 | active_attention |
 | ACCEPTED | 3 | durable_decision |
 | REJECTED | 1 | rejected_path |
-| INVALIDATED | 1 | invalidated_reasoning |
+| INVALIDATED | 2 | invalidated_reasoning |
 | ARCHIVED | 84 | inactive_memory |
 
 ## Top Linked Frontiers

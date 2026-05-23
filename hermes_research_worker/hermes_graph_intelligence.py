@@ -53,6 +53,8 @@ _SCAN_DIRS: list[tuple[Path, str, str]] = [
     (OBSIDIAN_VAULT / "53_EMERGENT_FRONTIERS", "EMERGENT-*.md", "emergent_frontier"),
     (OBSIDIAN_VAULT / "55_QUANT_LEARNING_OS", "**/*.md", "quant_learning"),
     (OBSIDIAN_VAULT / "56_QUANT_REASONING_LAYER", "*.md", "quant_reasoning"),
+    # Phase 58C — decision memory notes scanned as note_type: decision_memory
+    (OBSIDIAN_VAULT / "57_DECISION_MEMORY", "**/*.md", "decision_memory"),
 ]
 
 

@@ -552,6 +552,56 @@ def format_link_enrichment_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_attention_status_card(result: dict[str, Any]) -> str:
+    """Human-readable Telegram card for Phase 59A Research Attention Engine."""
+    health = result.get("overall_health", "UNKNOWN")
+    pressure = result.get("pressure", {})
+    operator = result.get("operator", {})
+    budget = result.get("budget", {})
+    generated_at = result.get("generated_at", "")[:10]
+
+    health_marker = {"OK": "✅", "WARNING": "⚠️", "CRITICAL": "🔴"}.get(health, "ℹ️")
+    tier_counts = budget.get("tier_folder_counts", {})
+
+    return _lines(
+        "🧠 Research Attention Engine",
+        SEPARATOR,
+        f"{health_marker} Overall health: {health}",
+        f"📅 Generated: {generated_at}",
+        "",
+        "📊 Pressure Metrics:",
+        f"• Memory: {pressure.get('total_notes', 0)} notes "
+        f"[{pressure.get('memory_pressure_label', 'OK')}]",
+        f"• Frontiers: {pressure.get('frontier_count', 0)} active "
+        f"[{pressure.get('frontier_pressure_label', 'OK')}]",
+        f"• Contradictions: {pressure.get('contradiction_count', 0)} open "
+        f"[{pressure.get('contradiction_load_label', 'OK')}]",
+        f"• Stale memory: {pressure.get('stale_memory_pct', 0)}% "
+        f"[{pressure.get('stale_memory_label', 'OK')}]",
+        "",
+        "👤 Operator Load:",
+        f"• Decisions awaiting review: {operator.get('operator_load', 0)} "
+        f"[{operator.get('operator_load_label', 'OK')}]",
+        f"  (proposed={operator.get('proposed_count', 0)} "
+        f"under_review={operator.get('under_review_count', 0)})",
+        "",
+        "🎯 Attention Budget:",
+        f"• Active+Hot folders: {budget.get('active_folders', 0)} / "
+        f"{result.get('thresholds', {}).get('max_hot_folders', 15)}",
+        f"• Budget remaining: {budget.get('active_budget_remaining', 0)} slots "
+        f"[{budget.get('budget_label', 'OK')}]",
+        "",
+        "📂 Tier Distribution:",
+        f"• ACTIVE={tier_counts.get('ACTIVE', 0)} "
+        f"HOT={tier_counts.get('HOT', 0)} "
+        f"WARM={tier_counts.get('WARM', 0)} "
+        f"COLD={tier_counts.get('COLD', 0)} "
+        f"ARCHIVED={tier_counts.get('ARCHIVED', 0)}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def write_telegram_preview(kind: str, message: str, *, preview_path: Path | None = None) -> dict[str, Any]:
     path = preview_path or TELEGRAM_OUTPUT_DIR / f"latest_{kind.replace('-', '_')}_preview.md"
     path.parent.mkdir(parents=True, exist_ok=True)
