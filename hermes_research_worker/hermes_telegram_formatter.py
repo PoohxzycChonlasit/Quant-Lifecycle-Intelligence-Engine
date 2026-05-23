@@ -704,6 +704,61 @@ def format_ontology_pressure_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_external_dedup_card(result: dict[str, Any]) -> str:
+    """Format external research dedup status as a Telegram card."""
+    if result.get("status") == "NOT_RUN":
+        return _join(
+            f"{SEPARATOR}",
+            "EXTERNAL RESEARCH DEDUP STATUS",
+            SEPARATOR,
+            "Status: NOT_RUN",
+            "Run --external-dedup-status to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    if result.get("status") == "ERROR":
+        return _join(
+            f"{SEPARATOR}",
+            "EXTERNAL RESEARCH DEDUP STATUS",
+            SEPARATOR,
+            "Status: ERROR",
+            result.get("message", ""),
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+    risk = result.get("risk_state", "UNKNOWN")
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    total = result.get("total_notes_scanned", 0)
+    clusters = result.get("cluster_count", 0)
+    dup_notes = result.get("dup_note_count", 0)
+    dup_ratio = result.get("dup_note_ratio", 0.0)
+    max_cluster = result.get("max_cluster_size", 0)
+    batches = result.get("repeated_ingestion_batch_count", 0)
+    url_dups = result.get("url_duplicate_count", 0)
+    near_dups = result.get("near_duplicate_pair_count", 0)
+
+    return _join(
+        f"{SEPARATOR}",
+        f"EXTERNAL RESEARCH DEDUP — {risk}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"Notes scanned: {total}",
+        "",
+        "Duplicate clusters:",
+        f"  Clusters found: {clusters}",
+        f"  Dup notes: {dup_notes} ({dup_ratio:.1%})",
+        f"  Largest cluster: {max_cluster} notes",
+        f"  Repeated batches: {batches}",
+        "",
+        "Cross-source signals:",
+        f"  URL duplicates: {url_dups}",
+        f"  Near-dup pairs: {near_dups}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_cognition_compression_card(result: dict[str, Any]) -> str:
     """Format cognition compression + graph repair status as a Telegram card."""
     if result.get("status") == "NOT_RUN":

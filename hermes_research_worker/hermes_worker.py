@@ -191,6 +191,7 @@ from hermes_telegram_formatter import (
     format_cognition_compression_card,
     format_decision_memory_card,
     format_decision_graph_card,
+    format_external_dedup_card,
     format_link_enrichment_card,
 )
 from cognition_compression_engine import (
@@ -202,6 +203,13 @@ from graph_repair_monitor import (
     build_graph_repair_status,
     graph_repair_status_check,
     orphan_clusters_check,
+)
+from external_research_dedup_planner import (
+    build_external_dedup_status,
+    external_dedup_status_check,
+    external_duplicate_report_check,
+    external_compression_review_check,
+    external_ingestion_repeat_check,
 )
 from hermes_telegram_delivery_audit import (
     build_delivery_audit,
@@ -3522,6 +3530,77 @@ def cmd_orphan_clusters() -> dict:
     return result
 
 
+def cmd_external_dedup_status(notify_telegram: bool = False) -> dict:
+    """Build external research dedup status and write 4 JSON outputs. Advisory only."""
+    _section("EXTERNAL-DEDUP-STATUS")
+    result = build_external_dedup_status()
+    print(f"  risk_state               : {result.get('risk_state', 'UNKNOWN')}")
+    print(f"  total_notes_scanned      : {result.get('total_notes_scanned', 0)}")
+    print(f"  cluster_count            : {result.get('cluster_count', 0)}")
+    print(f"  dup_note_count           : {result.get('dup_note_count', 0)}")
+    print(f"  dup_note_ratio           : {result.get('dup_note_ratio', 0.0):.3f}")
+    print(f"  max_cluster_size         : {result.get('max_cluster_size', 0)}")
+    print(f"  repeated_ingestion_batches: {result.get('repeated_ingestion_batch_count', 0)}")
+    print(f"  url_duplicate_count      : {result.get('url_duplicate_count', 0)}")
+    print(f"  near_duplicate_pairs     : {result.get('near_duplicate_pair_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    if notify_telegram:
+        message = format_external_dedup_card(result)
+        anti_spam = anti_spam_decision("external-dedup-status", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+    else:
+        print("  notify_telegram          : No")
+    return result
+
+
+def cmd_external_duplicate_report() -> dict:
+    """Read-only duplicate cluster report from last saved outputs."""
+    _section("EXTERNAL-DUPLICATE-REPORT")
+    result = external_duplicate_report_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  cluster_count            : {result.get('cluster_count', 0)}")
+    clusters = result.get("clusters", [])
+    for c in clusters[:5]:
+        print(f"  cluster                  : {c.get('cluster_key', '?')!r:.60} x {c.get('size', 0)}")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_external_compression_review() -> dict:
+    """Read-only compression review queue check from last saved outputs."""
+    _section("EXTERNAL-COMPRESSION-REVIEW")
+    result = external_compression_review_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  review_count             : {result.get('review_count', 0)}")
+    queue = result.get("queue", [])
+    for item in queue[:5]:
+        print(f"  [{item.get('priority','?'):6}] {item.get('cluster_key', '?')!r:.55} x {item.get('size', 0)}")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_external_ingestion_repeat_report() -> dict:
+    """Read-only repeated ingestion report from last saved outputs."""
+    _section("EXTERNAL-INGESTION-REPEAT-REPORT")
+    result = external_ingestion_repeat_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  repeated_batch_count     : {result.get('repeated_batch_count', 0)}")
+    for b in result.get("batches", [])[:5]:
+        print(f"  batch                    : {b.get('cluster_key', '?')!r:.55} x {b.get('size', 0)} [{b.get('ingestion_repeat_signal', '?')}]")
+    print("  vault_mutated            : No")
+    print("  runtime_modified         : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -4699,6 +4778,33 @@ def main() -> None:
         help="Read-only orphan cluster check from last saved outputs/graph_repair/orphan_clusters.json.",
     )
 
+    # Phase 59F — External Research Dedup + Compression Plan
+    parser.add_argument(
+        "--external-dedup-status",
+        action="store_true",
+        help=(
+            "Scan 50_EXTERNAL_RESEARCH for duplicate clusters, repeated ingestion "
+            "batches, URL duplicates, and near-duplicate note pairs. "
+            "Writes 4 JSON outputs to outputs/external_compression/. "
+            "Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--external-duplicate-report",
+        action="store_true",
+        help="Read-only duplicate cluster report from last saved outputs/external_compression/external_duplicate_clusters.json.",
+    )
+    parser.add_argument(
+        "--external-compression-review",
+        action="store_true",
+        help="Read-only compression review queue from last saved outputs/external_compression/external_compression_review_queue.json.",
+    )
+    parser.add_argument(
+        "--external-ingestion-repeat-report",
+        action="store_true",
+        help="Read-only repeated ingestion report from last saved outputs/external_compression/external_repeated_ingestion_report.json.",
+    )
+
     # Phase 58D — Decision Link Enrichment
     parser.add_argument(
         "--decision-link-enrich-status",
@@ -4916,6 +5022,10 @@ def main() -> None:
         args.duplicate_report,
         args.graph_repair_status,
         args.orphan_clusters,
+        args.external_dedup_status,
+        args.external_duplicate_report,
+        args.external_compression_review,
+        args.external_ingestion_repeat_report,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -5528,6 +5638,18 @@ def main() -> None:
 
     if args.orphan_clusters:
         cmd_orphan_clusters()
+
+    if args.external_dedup_status:
+        cmd_external_dedup_status(notify_telegram=args.notify_telegram)
+
+    if args.external_duplicate_report:
+        cmd_external_duplicate_report()
+
+    if args.external_compression_review:
+        cmd_external_compression_review()
+
+    if args.external_ingestion_repeat_report:
+        cmd_external_ingestion_repeat_report()
 
 
 if __name__ == "__main__":
