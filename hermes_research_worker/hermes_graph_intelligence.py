@@ -51,6 +51,8 @@ _SCAN_DIRS: list[tuple[Path, str, str]] = [
     ),
     (OBSIDIAN_VAULT / "52_NOVEL_SYNTHESIS", "NOVEL-*.md", "novel_synthesis"),
     (OBSIDIAN_VAULT / "53_EMERGENT_FRONTIERS", "EMERGENT-*.md", "emergent_frontier"),
+    (OBSIDIAN_VAULT / "55_QUANT_LEARNING_OS", "**/*.md", "quant_learning"),
+    (OBSIDIAN_VAULT / "56_QUANT_REASONING_LAYER", "*.md", "quant_reasoning"),
 ]
 
 
@@ -206,6 +208,10 @@ def _build_link_summary(notes: list[_NoteRecord]) -> dict[str, Any]:
     for n in notes:
         all_targets.update(n.wikilinks)
 
+    notes_by_type: dict[str, int] = defaultdict(int)
+    for n in notes:
+        notes_by_type[n.note_type] += 1
+
     return {
         "generated_at": _now_iso(),
         "total_notes_scanned": total,
@@ -216,6 +222,7 @@ def _build_link_summary(notes: list[_NoteRecord]) -> dict[str, Any]:
         "total_entity_links": total_entity_links,
         "total_frontier_links": total_frontier_links,
         "unique_link_targets": len(all_targets),
+        "notes_by_type": dict(notes_by_type),
         "notes": note_details,
         "safety": _safety(),
     }
@@ -341,6 +348,19 @@ def _write_obsidian_index(
         f"- Total wikilinks: {link_summary.get('total_wikilinks', 0)}",
         f"- Unique link targets: {link_summary.get('unique_link_targets', 0)}",
         "",
+        "## Graph Domains",
+        "",
+    ]
+    notes_by_type = link_summary.get("notes_by_type", {}) or {}
+    if notes_by_type:
+        for note_type, count in sorted(notes_by_type.items()):
+            label = note_type.upper()
+            lines.append(f"* {label}: {count} notes")
+    else:
+        lines.append("* None found")
+
+    lines += [
+        "",
         "## Top Entities",
         "",
     ]
@@ -441,6 +461,7 @@ def build_graph_intelligence() -> dict[str, Any]:
         "graph_density": link_summary["graph_density"],
         "total_wikilinks": link_summary["total_wikilinks"],
         "unique_link_targets": link_summary["unique_link_targets"],
+        "notes_by_type": link_summary.get("notes_by_type", {}),
         "cluster_count": clusters["total_clusters"],
         "top_cluster": clusters.get("top_cluster"),
         "obsidian_index": obsidian_index_path,
