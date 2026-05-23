@@ -4,7 +4,7 @@ phase: 58C
 scope: research_only
 authority: advisory_only
 
-_Generated: 2026-05-23T11:55:34Z_
+_Generated: 2026-05-23T12:00:14Z_
 
 ## Summary
 
@@ -18,13 +18,13 @@ _Generated: 2026-05-23T11:55:34Z_
 
 | State | Count | Classification |
 |---|---|---|
-| DRAFT | 6 | weak_signal |
-| PROPOSED | 1 | pending_review |
-| UNDER_REVIEW | 1 | active_attention |
+| DRAFT | 0 | weak_signal |
+| PROPOSED | 0 | pending_review |
+| UNDER_REVIEW | 0 | active_attention |
 | ACCEPTED | 3 | durable_decision |
 | REJECTED | 1 | rejected_path |
-| INVALIDATED | 2 | invalidated_reasoning |
-| ARCHIVED | 75 | inactive_memory |
+| INVALIDATED | 1 | invalidated_reasoning |
+| ARCHIVED | 84 | inactive_memory |
 
 ## Top Linked Frontiers
 
