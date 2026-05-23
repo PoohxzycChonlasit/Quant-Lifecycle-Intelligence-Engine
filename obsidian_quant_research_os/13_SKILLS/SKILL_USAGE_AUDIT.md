@@ -6,30 +6,30 @@ Audit whether the AI skill startup layer follows required startup and routing di
 
 ## Summary
 
-- Generated: 2026-05-19 15:21:55
+- Generated: 2026-05-23 09:27:14
 - skills_checked: 12
-- skills_ok: 0
+- skills_ok: 12
 - cautions: 0
-- missing: 12
-- startup_compliance_status: NEEDS_REVIEW
+- missing: 0
+- startup_compliance_status: COMPLIANT
 - default_skill_fallback: TASK_QUEUE_SKILL.md
 
 ## Skill File Audit
 
 | file | status | missing_sections | prohibited_claims |
 |---|---|---|---|
-| `shared_ai_bootstrap\SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\RESEARCH_SKILLS_INDEX.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\REPLAY_EVIDENCE_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\EVIDENCE_PROMOTION_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\RESEARCH_STATE_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\TASK_QUEUE_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\SEMANTIC_LINKING_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\CONTRADICTION_REVIEW_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `obsidian_quant_research_os\13_SKILLS\MARKET_MEMORY_SKILL.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `hermes_research_worker\docs\SKILL_STARTUP_LAYER.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
-| `hermes_research_worker\docs\SKILL_ROUTER.md` | MISSING | purpose, activation trigger, read-first files, inputs, workflow, evidence requirements, output format, failure modes, do-not-touch boundaries, safety rules, next action | None |
+| `shared_ai_bootstrap\SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\RESEARCH_SKILLS_INDEX.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\REPLAY_EVIDENCE_SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\EVIDENCE_PROMOTION_SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\RESEARCH_STATE_SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\TASK_QUEUE_SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\SEMANTIC_LINKING_SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\CONTRADICTION_REVIEW_SKILL.md` | OK | None | None |
+| `obsidian_quant_research_os\13_SKILLS\MARKET_MEMORY_SKILL.md` | OK | None | None |
+| `hermes_research_worker\docs\SKILL_STARTUP_LAYER.md` | OK | None | None |
+| `hermes_research_worker\docs\SKILL_ROUTER.md` | OK | None | None |
 
 ## Safety Confirmation
 
@@ -42,4 +42,4 @@ Audit whether the AI skill startup layer follows required startup and routing di
 
 ## Next Action
 
-Review missing/caution items before assigning new AI workflow tasks.
+Continue using deterministic skill routing before task-specific work.
