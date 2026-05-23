@@ -150,6 +150,27 @@ from hermes_quant_reasoning import (
     format_quant_reasoning_telegram_digest,
     quant_reasoning_status,
 )
+from decision_memory_capture import (
+    build_decision_record,
+    build_operator_summary as build_decision_memory_summary,
+    load_decision_record_from_map,
+    move_decision_state,
+    write_proposal as write_decision_proposal,
+)
+from decision_memory_graph import (
+    build_decision_graph,
+    decision_graph_status,
+    load_decision_advisory_context,
+)
+from decision_link_enrichment import (
+    link_enrichment_status,
+    run_link_enrichment,
+)
+from hermes_telegram_formatter import (
+    format_decision_memory_card,
+    format_decision_graph_card,
+    format_link_enrichment_card,
+)
 from hermes_telegram_delivery_audit import (
     build_delivery_audit,
     format_delivery_audit_telegram,
@@ -2945,6 +2966,239 @@ def cmd_telegram_delivery_audit() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Phase 58B — Decision Memory CLI commands
+# ---------------------------------------------------------------------------
+
+def cmd_decision_memory_status() -> dict:
+    """Read cached or freshly-built decision memory status. No records created."""
+    _section("DECISION-MEMORY-STATUS")
+    status_path = HERMES / "outputs" / "decision_memory" / "decision_memory_status.json"
+    if status_path.exists():
+        try:
+            status = json.loads(status_path.read_text(encoding="utf-8"))
+        except Exception:
+            status = build_decision_memory_summary()
+    else:
+        status = build_decision_memory_summary()
+    state_counts = status.get("state_counts", {}) or {}
+    print(f"  total_records           : {status.get('total_records', 0)}")
+    for state in ("DRAFT", "PROPOSED", "UNDER_REVIEW", "ACCEPTED", "REJECTED", "INVALIDATED", "ARCHIVED"):
+        print(f"  {state.lower():<22} : {state_counts.get(state, 0)}")
+    print(f"  needs_operator_attention: {status.get('records_needing_operator_attention', 0)}")
+    print(f"  next_operator_action    : {status.get('next_operator_action', 'No records require attention.')}")
+    print("  runtime_modified        : No")
+    print("  trading_modified        : No")
+    print("  replay_modified         : No")
+    return status
+
+
+def cmd_decision_capture_proposal(title: str, reason: str, source_links: list) -> dict:
+    """Capture a new DRAFT decision proposal. Operator must advance state manually."""
+    _section("DECISION-CAPTURE-PROPOSAL")
+    rec = build_decision_record(
+        title=title,
+        source_links=source_links,
+        reason=reason,
+        phase="58B",
+        author="hermes_worker_cli",
+    )
+    result = write_decision_proposal(rec)
+    print(f"  decision_id     : {result['decision_id']}")
+    print(f"  state           : {result['state']}")
+    print(f"  note_path       : {result['note_path']}")
+    print(f"  capture_map     : updated")
+    print("  runtime_modified: No")
+    print("  trading_modified: No")
+    print("  replay_modified : No")
+    return result
+
+
+def cmd_decision_move(
+    decision_id: str,
+    new_state: str,
+    reason: str,
+    invalidation_reason: str = "",
+) -> dict:
+    """Move a decision record to a new lifecycle state (validates transition matrix)."""
+    _section("DECISION-MOVE")
+    rec = load_decision_record_from_map(decision_id)
+    if rec is None:
+        capture_map_path = HERMES / "outputs" / "decision_memory" / "decision_capture_map.json"
+        if capture_map_path.exists():
+            known = list(json.loads(capture_map_path.read_text(encoding="utf-8")).keys())
+            print(f"  ERROR: decision_id {decision_id!r} not found.")
+            print(f"  Known IDs (first 10): {', '.join(sorted(known)[:10]) or 'none'}")
+        else:
+            print(f"  ERROR: No capture map found. Run --decision-capture-proposal first.")
+        return {"error": "decision_id_not_found", "decision_id": decision_id}
+    try:
+        updated, move_result = move_decision_state(
+            rec,
+            new_state,
+            operator_notes=reason,
+            invalidation_reason=invalidation_reason,
+        )
+    except ValueError as exc:
+        print(f"  ERROR: {exc}")
+        return {"error": str(exc), "decision_id": decision_id}
+    print(f"  decision_id     : {move_result['decision_id']}")
+    print(f"  previous_state  : {move_result['previous_state']}")
+    print(f"  new_state       : {move_result['new_state']}")
+    print(f"  note_path       : {move_result['note_path']}")
+    print("  runtime_modified: No")
+    print("  trading_modified: No")
+    print("  replay_modified : No")
+    return move_result
+
+
+def cmd_decision_operator_summary(notify_telegram: bool = False) -> dict:
+    """Build fresh operator summary across all decision records."""
+    _section("DECISION-OPERATOR-SUMMARY")
+    status = build_decision_memory_summary()
+    state_counts = status.get("state_counts", {}) or {}
+    print(f"  total_records           : {status.get('total_records', 0)}")
+    for state in ("DRAFT", "PROPOSED", "UNDER_REVIEW", "ACCEPTED", "REJECTED", "INVALIDATED", "ARCHIVED"):
+        print(f"  {state.lower():<22} : {state_counts.get(state, 0)}")
+    print(f"  needs_operator_attention: {status.get('records_needing_operator_attention', 0)}")
+    print(f"  next_operator_action    : {status.get('next_operator_action', '')}")
+    print("  runtime_modified        : No")
+    print("  trading_modified        : No")
+    print("  replay_modified         : No")
+    notification = None
+    if notify_telegram:
+        message = format_decision_memory_card(status)
+        anti_spam = anti_spam_decision("decision-memory", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        status["telegram_notification"] = notification
+        print(f"  notify_telegram         : Yes")
+        print(f"  notification_status     : {notification['status']}")
+        print(f"  notification_sent       : {'Yes' if notification.get('notification_sent') else 'No'}")
+    else:
+        print("  notify_telegram         : No")
+    return status
+
+
+# ---------------------------------------------------------------------------
+# Phase 58C — Decision Memory Graph CLI commands
+# ---------------------------------------------------------------------------
+
+def cmd_decision_graph_status() -> dict:
+    """Check decision memory graph output status. Read-only, no build."""
+    _section("DECISION-GRAPH-STATUS")
+    status = decision_graph_status()
+    print(f"  status              : {status['status']}")
+    print(f"  capture_map_records : {status['capture_map_records']}")
+    state_counts = status.get("state_counts", {}) or {}
+    if state_counts:
+        for state, count in sorted(state_counts.items()):
+            print(f"  {state.lower():<22}: {count}")
+    for name, info in status.get("outputs", {}).items():
+        flag = "OK" if info["exists"] else "MISSING"
+        print(f"  {name:<30}: {flag}")
+    print("  runtime_modified    : No")
+    print("  trading_modified    : No")
+    print("  replay_modified     : No")
+    return status
+
+
+def cmd_decision_graph(notify_telegram: bool = False) -> dict:
+    """Build decision memory graph from capture map. Writes 5 JSON + Obsidian index."""
+    _section("DECISION-GRAPH")
+    result = build_decision_graph()
+    state_counts = result.get("state_counts", {}) or {}
+    print(f"  total_records           : {result['total_records']}")
+    print(f"  linked_records          : {result['linked_records']}")
+    print(f"  orphan_records          : {result['orphan_records']}")
+    print(f"  linked_frontier_count   : {result['linked_frontier_count']}")
+    print(f"  linked_reasoning_count  : {result['linked_reasoning_count']}")
+    print(f"  linked_synthesis_count  : {result['linked_synthesis_count']}")
+    print(f"  top_linked_frontier     : {result['top_linked_frontier'] or 'None'}")
+    print(f"  accepted_count          : {result['accepted_count']}")
+    print(f"  rejected_count          : {result['rejected_count']}")
+    print(f"  invalidated_count       : {result['invalidated_count']}")
+    print(f"  needs_operator_attention: {result['needs_operator_attention']}")
+    print(f"  obsidian_index          : {result.get('obsidian_index', 'not written')}")
+    print("  runtime_modified        : No")
+    print("  trading_modified        : No")
+    print("  replay_modified         : No")
+    notification = None
+    if notify_telegram:
+        message = format_decision_graph_card(result)
+        anti_spam = anti_spam_decision("decision-graph", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram         : Yes")
+        print(f"  notification_status     : {notification['status']}")
+        print(f"  notification_sent       : {'Yes' if notification.get('notification_sent') else 'No'}")
+    else:
+        print("  notify_telegram         : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Phase 58D — Decision Link Enrichment
+# ---------------------------------------------------------------------------
+
+def cmd_decision_link_enrich_status() -> dict:
+    """Read-only status of decision link enrichment outputs. No build."""
+    _section("DECISION-LINK-ENRICH-STATUS")
+    status = link_enrichment_status()
+    print(f"  status                   : {status['status']}")
+    print(f"  capture_map_records      : {status['capture_map_records']}")
+    enrichment_flag = "OK" if status.get("enrichment_report_exists") else "NOT_RUN"
+    orphan_flag = "OK" if status.get("orphan_report_exists") else "NOT_RUN"
+    print(f"  enrichment_report        : {enrichment_flag}")
+    print(f"  orphan_report            : {orphan_flag}")
+    print("  runtime_modified         : No")
+    print("  trading_modified         : No")
+    print("  replay_modified          : No")
+    return status
+
+
+def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
+    """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
+    _section("DECISION-LINK-ENRICH")
+    result = run_link_enrichment()
+    print(f"  total_decisions          : {result['total_decisions']}")
+    print(f"  enriched_count           : {result['enriched_count']}")
+    print(f"  links_added_total        : {result['links_added_total']}")
+    print(f"  frontier_links_added     : {result['frontier_links_added']}")
+    print(f"  reasoning_links_added    : {result['reasoning_links_added']}")
+    print(f"  synthesis_links_added    : {result['synthesis_links_added']}")
+    print(f"  proposal_links_added     : {result['proposal_links_added']}")
+    print(f"  orphans_before           : {result['orphans_before']}")
+    print(f"  orphans_after            : {result['orphans_after']}")
+    print(f"  orphans_reduced          : {result['orphans_reduced']}")
+    explanation = result.get("explanation", "")
+    if explanation:
+        print(f"  explanation              : {explanation[:120]}")
+    print("  runtime_modified         : No")
+    print("  trading_modified         : No")
+    print("  replay_modified          : No")
+    notification = None
+    if notify_telegram:
+        message = format_link_enrichment_card(result)
+        anti_spam = anti_spam_decision("decision-link-enrich", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "status": anti_spam["status"], "notification_sent": False}
+        result["telegram_notification"] = notification
+        print(f"  notify_telegram          : Yes")
+        print(f"  notification_status      : {notification['status']}")
+        print(f"  notification_sent        : {'Yes' if notification.get('notification_sent') else 'No'}")
+    else:
+        print("  notify_telegram          : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -3917,6 +4171,118 @@ def main() -> None:
         help="With --live, auto-open the web dashboard in the default browser.",
     )
 
+    # Phase 58B — Decision Memory CLI
+    parser.add_argument(
+        "--decision-memory-status",
+        action="store_true",
+        help=(
+            "Read or build decision memory status. Shows state counts and operator attention queue. "
+            "No records created. Offline-only. No runtime authority."
+        ),
+    )
+    parser.add_argument(
+        "--decision-capture-proposal",
+        action="store_true",
+        help=(
+            "Capture a new DRAFT decision proposal. "
+            "Requires --title, --reason, and at least one --source-link. "
+            "Creates DRAFT record only. Operator must advance lifecycle manually."
+        ),
+    )
+    parser.add_argument(
+        "--decision-move",
+        action="store_true",
+        help=(
+            "Move a decision record to a new lifecycle state. "
+            "Requires --decision-id and --decision-state. "
+            "Validates transition matrix from Phase 58A. "
+            "Use --reason for operator notes. "
+            "Use --invalidation-reason when moving to INVALIDATED."
+        ),
+    )
+    parser.add_argument(
+        "--decision-operator-summary",
+        action="store_true",
+        help=(
+            "Build fresh operator summary across all decision records. "
+            "Shows counts by state, pending reviews, and next action. "
+            "Use --notify-telegram to send Telegram digest."
+        ),
+    )
+    parser.add_argument(
+        "--decision-id",
+        metavar="DM-YYYYMMDD-XXXX",
+        help="Decision record ID for --decision-move. Format: DM-YYYYMMDD-XXXX.",
+    )
+    parser.add_argument(
+        "--decision-state",
+        choices=["PROPOSED", "UNDER_REVIEW", "ACCEPTED", "REJECTED", "INVALIDATED", "ARCHIVED"],
+        metavar="STATE",
+        help=(
+            "Target state for --decision-move. "
+            "Choices: PROPOSED, UNDER_REVIEW, ACCEPTED, REJECTED, INVALIDATED, ARCHIVED."
+        ),
+    )
+    parser.add_argument(
+        "--source-link",
+        action="append",
+        dest="source_links",
+        metavar="LINK",
+        help=(
+            "Source link for --decision-capture-proposal (vault path or reference). "
+            "Repeat to add multiple: --source-link '[[NOTE_A]]' --source-link '[[NOTE_B]]'."
+        ),
+    )
+    parser.add_argument(
+        "--invalidation-reason",
+        metavar="REASON",
+        help="Required when --decision-move targets INVALIDATED. Name the contradicting evidence.",
+    )
+
+    # Phase 58D — Decision Link Enrichment
+    parser.add_argument(
+        "--decision-link-enrich-status",
+        action="store_true",
+        help=(
+            "Read-only status of decision link enrichment outputs. "
+            "Shows whether enrichment and orphan reports exist. No build."
+        ),
+    )
+    parser.add_argument(
+        "--decision-link-enrich",
+        action="store_true",
+        help=(
+            "Enrich decision notes with semantic wikilinks to frontiers, "
+            "QR chains, novel synthesis, and proposal notes. "
+            "Idempotent: running twice does not duplicate links. "
+            "Writes decision_link_enrichment_report.json and "
+            "decision_orphan_reduction_report.json. "
+            "Use --notify-telegram for Telegram digest."
+        ),
+    )
+
+    # Phase 58C — Decision Memory Graph
+    parser.add_argument(
+        "--decision-graph-status",
+        action="store_true",
+        help=(
+            "Check decision memory graph output status. Read-only — no build. "
+            "Shows which JSON outputs exist and capture map record count."
+        ),
+    )
+    parser.add_argument(
+        "--decision-graph",
+        action="store_true",
+        help=(
+            "Build decision memory graph from capture map. "
+            "Extracts wikilinks, builds frontier/proposal/reasoning/synthesis edges. "
+            "Writes decision_graph.json, decision_frontier_links.json, "
+            "decision_reasoning_links.json, decision_synthesis_links.json, "
+            "decision_graph_status.json, and DECISION_GRAPH_INDEX.md. "
+            "Use --notify-telegram for Telegram digest."
+        ),
+    )
+
     args = parser.parse_args()
 
     if not any([
@@ -4068,6 +4434,14 @@ def main() -> None:
         args.enable_real_discovery,
         args.real_provider,
         args.real_discovery_dry_run,
+        args.decision_memory_status,
+        args.decision_capture_proposal,
+        args.decision_move,
+        args.decision_operator_summary,
+        args.decision_graph_status,
+        args.decision_graph,
+        args.decision_link_enrich_status,
+        args.decision_link_enrich,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -4593,6 +4967,48 @@ def main() -> None:
 
     if args.quant_reasoning:
         cmd_quant_reasoning(notify_telegram=args.notify_telegram)
+
+    # Phase 58B — Decision Memory CLI
+    if args.decision_memory_status:
+        cmd_decision_memory_status()
+
+    if args.decision_capture_proposal:
+        if not args.title or not args.reason or not args.source_links:
+            parser.error(
+                "--decision-capture-proposal requires --title, --reason, and at least one --source-link"
+            )
+        cmd_decision_capture_proposal(
+            title=args.title,
+            reason=args.reason,
+            source_links=args.source_links,
+        )
+
+    if args.decision_move:
+        if not args.decision_id or not args.decision_state:
+            parser.error("--decision-move requires --decision-id and --decision-state")
+        cmd_decision_move(
+            decision_id=args.decision_id,
+            new_state=args.decision_state,
+            reason=args.reason or "",
+            invalidation_reason=args.invalidation_reason or "",
+        )
+
+    if args.decision_operator_summary:
+        cmd_decision_operator_summary(notify_telegram=args.notify_telegram)
+
+    # Phase 58C — Decision Memory Graph
+    if args.decision_graph_status:
+        cmd_decision_graph_status()
+
+    if args.decision_graph:
+        cmd_decision_graph(notify_telegram=args.notify_telegram)
+
+    # Phase 58D — Decision Link Enrichment
+    if args.decision_link_enrich_status:
+        cmd_decision_link_enrich_status()
+
+    if args.decision_link_enrich:
+        cmd_decision_link_enrich(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":

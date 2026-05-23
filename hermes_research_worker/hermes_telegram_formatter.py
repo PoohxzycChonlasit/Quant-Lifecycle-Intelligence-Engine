@@ -448,6 +448,110 @@ def anti_spam_decision(
     }
 
 
+def format_decision_graph_card(result: dict[str, Any]) -> str:
+    """Human-readable Telegram card for Phase 58C decision memory graph."""
+    state_counts = result.get("state_counts", {}) if isinstance(result.get("state_counts"), dict) else {}
+    needs_attention = int(result.get("needs_operator_attention", 0) or 0)
+    top_frontier = _text(result.get("top_linked_frontier") or "", "")
+    top_frontier_line = f"[[{top_frontier}]]" if top_frontier else "None found"
+
+    operator_action = (
+        "Review UNDER_REVIEW decisions before promoting new synthesis."
+        if needs_attention > 0
+        else "No decisions currently need review."
+    )
+
+    return _lines(
+        "🧠 Decision Memory Graph",
+        SEPARATOR,
+        f"Records: {result.get('total_records', 0)}",
+        f"Linked frontiers: {result.get('linked_frontier_count', 0)}",
+        f"Linked reasoning chains: {result.get('linked_reasoning_count', 0)}",
+        f"Accepted: {state_counts.get('ACCEPTED', 0)}",
+        f"Rejected: {state_counts.get('REJECTED', 0)}",
+        f"Invalidated: {state_counts.get('INVALIDATED', 0)}",
+        f"Needs review: {needs_attention}",
+        "",
+        "Top linked frontier:",
+        top_frontier_line,
+        "",
+        "Operator action:",
+        _short(operator_action, 120),
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_decision_memory_card(status: dict[str, Any]) -> str:
+    """Human-readable Telegram card for Phase 58A/B decision memory operator summary."""
+    state_counts = status.get("state_counts", {}) if isinstance(status.get("state_counts"), dict) else {}
+    pending = int(status.get("records_needing_operator_attention", 0) or 0)
+    total = int(status.get("total_records", 0) or 0)
+    next_action = _short(status.get("next_operator_action") or "No records require attention.", 120)
+
+    state_lines: list[str] = []
+    for state in ("DRAFT", "PROPOSED", "UNDER_REVIEW", "ACCEPTED", "REJECTED", "INVALIDATED", "ARCHIVED"):
+        count = int(state_counts.get(state, 0) or 0)
+        if count > 0:
+            state_lines.append(f"• {state}: {count}")
+
+    state_block = "\n".join(state_lines) if state_lines else "• No records captured yet"
+    attention_marker = "⚠️" if pending > 0 else "✅"
+
+    return _lines(
+        "🗂 Decision Memory Status",
+        SEPARATOR,
+        f"📊 Total Records: {total}",
+        "",
+        "📋 State Breakdown",
+        state_block,
+        "",
+        f"{attention_marker} Needs Operator Attention: {pending}",
+        "",
+        "📌 Next Action",
+        next_action,
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_link_enrichment_card(result: dict[str, Any]) -> str:
+    """Human-readable Telegram card for Phase 58D decision link enrichment."""
+    enriched = int(result.get("enriched_count", 0) or 0)
+    total = int(result.get("total_decisions", 0) or 0)
+    links_total = int(result.get("links_added_total", 0) or 0)
+    orphans_before = int(result.get("orphans_before", 0) or 0)
+    orphans_after = int(result.get("orphans_after", 0) or 0)
+    orphans_reduced = int(result.get("orphans_reduced", 0) or 0)
+    frontier_added = int(result.get("frontier_links_added", 0) or 0)
+    reasoning_added = int(result.get("reasoning_links_added", 0) or 0)
+    synthesis_added = int(result.get("synthesis_links_added", 0) or 0)
+    proposal_added = int(result.get("proposal_links_added", 0) or 0)
+    explanation = _short(result.get("explanation") or "", 160)
+
+    status_marker = "✅" if links_total > 0 else "ℹ️"
+
+    return _lines(
+        "🔗 Decision Link Enrichment",
+        SEPARATOR,
+        f"📊 Decisions processed: {total}",
+        f"✏️ Enriched: {enriched}",
+        f"🔗 Total links added: {links_total}",
+        "",
+        "📌 Link breakdown:",
+        f"• Frontiers: {frontier_added}",
+        f"• Reasoning: {reasoning_added}",
+        f"• Synthesis: {synthesis_added}",
+        f"• Proposals: {proposal_added}",
+        "",
+        f"🧭 Orphans: {orphans_before} -> {orphans_after} (reduced: {orphans_reduced})",
+        "",
+        f"{status_marker} {explanation}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def write_telegram_preview(kind: str, message: str, *, preview_path: Path | None = None) -> dict[str, Any]:
     path = preview_path or TELEGRAM_OUTPUT_DIR / f"latest_{kind.replace('-', '_')}_preview.md"
     path.parent.mkdir(parents=True, exist_ok=True)
