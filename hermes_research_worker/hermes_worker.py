@@ -145,6 +145,11 @@ from hermes_graph_intelligence import (
     format_graph_intelligence_digest,
     graph_intelligence_status,
 )
+from hermes_quant_reasoning import (
+    build_quant_reasoning,
+    format_quant_reasoning_telegram_digest,
+    quant_reasoning_status,
+)
 from hermes_telegram_delivery_audit import (
     build_delivery_audit,
     format_delivery_audit_telegram,
@@ -2854,6 +2859,65 @@ def cmd_graph_intelligence() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Phase 56 - Quant Reasoning Layer
+# ---------------------------------------------------------------------------
+
+def cmd_quant_reasoning_status() -> dict:
+    """Check quant reasoning layer structure and output status."""
+    _section("QUANT-REASONING-STATUS")
+    status = quant_reasoning_status()
+    print(f"  status              : {status['status']}")
+    print(f"  quant_reasoning_dir : {status['quant_reasoning_dir']}")
+    print(f"  output_dir          : {status['output_dir']}")
+    print(f"  graph_output_dir    : {status['graph_output_dir']}")
+    print(f"  reasoning_notes     : {status['reasoning_note_count']}")
+    for name, info in status.get("outputs", {}).items():
+        exists = "OK" if info["exists"] else "NOT YET CREATED"
+        print(f"  {exists}  {name}")
+    print("  truth_status        : unverified")
+    print("  confidence          : educational")
+    print("  advisory_only       : Yes")
+    print("  autonomous_trading  : No")
+    print("  replay_execution    : No")
+    print("  protected_repo_scan : No")
+    return status
+
+
+def cmd_quant_reasoning(notify_telegram: bool = False) -> dict:
+    """Build quant reasoning notes, maps, and graph outputs."""
+    _section("QUANT-REASONING")
+    result = build_quant_reasoning()
+    notification = None
+    if notify_telegram:
+        digest_msg = format_quant_reasoning_telegram_digest(result)
+        notification = send_telegram_notification(digest_msg)
+        result["telegram_notification"] = notification
+
+    print(f"  generated_at        : {result['generated_at']}")
+    print(f"  reasoning_chains    : {result['reasoning_chain_count']}")
+    print(f"  formula_count       : {result['formula_count']}")
+    print(f"  concept_count       : {result['concept_count']}")
+    print(f"  frontier_links      : {result['frontier_links']}")
+    print(f"  replay_links        : {result['replay_links']}")
+    print(f"  reasoning_density   : {result['reasoning_density']:.1%}")
+    print(f"  graph_nodes         : {result['graph_node_count']}")
+    print(f"  graph_edges         : {result['graph_edge_count']}")
+    print(f"  cluster_count       : {result['cluster_count']}")
+    print(f"  notify_telegram     : {'Yes' if notify_telegram else 'No'}")
+    print(f"  notification_status : {notification['status'] if notification else 'NOT_REQUESTED'}")
+    print(f"  output_dir          : {result['output_dir']}")
+    print(f"  graph_output_dir    : {result['graph_output_dir']}")
+    print("  truth_status        : unverified")
+    print("  confidence          : educational")
+    print("  operator_review     : required")
+    print("  truth_promotion     : No")
+    print("  autonomous_trading  : No")
+    print("  replay_execution    : No")
+    print("  protected_repo_scan : No")
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Phase 53A — Telegram Delivery Audit
 # ---------------------------------------------------------------------------
 
@@ -3116,6 +3180,19 @@ def main() -> None:
         "--graph-intelligence-status",
         action="store_true",
         help="Check graph intelligence output status.",
+    )
+    parser.add_argument(
+        "--quant-reasoning",
+        action="store_true",
+        help=(
+            "Build Phase 56 quant reasoning maps and notes linking formula, concept, "
+            "replay, lifecycle, frontier, and novel synthesis. Advisory-only."
+        ),
+    )
+    parser.add_argument(
+        "--quant-reasoning-status",
+        action="store_true",
+        help="Check Phase 56 quant reasoning output status.",
     )
     parser.add_argument(
         "--graph-visual-taxonomy",
@@ -3983,6 +4060,8 @@ def main() -> None:
         args.semantic_note_refactor_status,
         args.graph_intelligence,
         args.graph_intelligence_status,
+        args.quant_reasoning,
+        args.quant_reasoning_status,
         args.graph_visual_taxonomy,
         args.graph_visual_taxonomy_status,
         args.real_ingestion_status,
@@ -4507,6 +4586,13 @@ def main() -> None:
 
     if args.graph_intelligence:
         cmd_graph_intelligence()
+
+    # Phase 56 - Quant Reasoning Layer
+    if args.quant_reasoning_status:
+        cmd_quant_reasoning_status()
+
+    if args.quant_reasoning:
+        cmd_quant_reasoning(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":
