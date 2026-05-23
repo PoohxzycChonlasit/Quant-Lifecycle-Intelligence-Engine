@@ -43,6 +43,14 @@ Low to medium. Starter categories are inferred from discovered project areas and
 - [[MARKET_MEMORY_SKILL]] - recurring market condition memory, not trading edge authority.
 - [[SKILL_ROUTER]] - deterministic task-to-skill selection.
 
+## Phase 57C Shared Memory References
+
+- `shared_ai_bootstrap/MEMORY_POLICY.md` - advisory-only memory governance for people, companies, concepts, ideas, projects, and operations.
+- `shared_ai_bootstrap/GBRAIN_ARCHITECTURE.md` - research-only gBrain shared memory architecture beneath Hermes.
+- [[57_DECISION_MEMORY/README]] - durable decision memory structure for accepted, rejected, invalidated, archived, and operator decisions.
+
+These references are not runtime skills and do not authorize trading, replay execution, truth promotion, protected repo access, or broad vault rewriting.
+
 ## Next Action
 
 Use [[RESEARCH_SKILLS_INDEX]] to select exactly one primary skill per task.

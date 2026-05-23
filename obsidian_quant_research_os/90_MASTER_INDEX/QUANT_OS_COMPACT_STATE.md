@@ -38,6 +38,7 @@ Medium for structural facts discovered in Phase 0. Low for any future operationa
 - The vault is research-only and has no runtime authority.
 - The AI startup discipline requires bounded reading and explicit operator approval for deep research.
 - The universal skill startup layer requires the four-file startup order, then exactly one task-relevant skill.
+- Phase 57C adds research-only shared memory references and Decision Memory folders under the workspace-local vault.
 
 ## Safety State
 
@@ -62,6 +63,22 @@ Use [[OPERATOR_DASHBOARD]] as the human entry point and [[PLAYBOOK]] for safe re
 - **Fallback skill**: TASK_QUEUE_SKILL.md when task type is unclear.
 - **Runtime authority**: No.
 - **Fact promotion authority**: No.
+
+## Phase 57C Decision Memory Summary
+
+- **Phase**: 57C - Decision Memory Foundation + gBrain Shared Memory Layer
+- **Memory flow**: Research -> Memory -> Agents -> Durable decisions
+- **Decision folder**: `obsidian_quant_research_os/57_DECISION_MEMORY`
+- **Decision subfolders**: `ACCEPTED`; `REJECTED`; `INVALIDATED`; `ARCHIVED`; `OPERATOR_DECISIONS`
+- **Shared memory docs**: `shared_ai_bootstrap/MEMORY_POLICY.md`; `shared_ai_bootstrap/GBRAIN_ARCHITECTURE.md`
+- **Memory types**: `people/`; `companies/`; `concepts/`; `ideas/`; `projects/`; `operations/`
+- **Authority**: advisory only
+- **Operator review required**: Yes
+- **Truth promotion authority**: No
+- **Trading authority**: No
+- **Replay authority**: No
+- **Protected runtime repo access**: No
+- **Broad vault rewrite authority**: No
 
 ## Last Hermes Scaffold Dry-Run
 

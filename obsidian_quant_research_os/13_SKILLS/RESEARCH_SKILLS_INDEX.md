@@ -47,6 +47,7 @@ State the selected skill, reason, allowed reads, allowed writes, and next safe a
 | Entity registry, related notes, orphan notes | `SEMANTIC_LINKING_SKILL.md` |
 | Conflicting evidence, rejected claims | `CONTRADICTION_REVIEW_SKILL.md` |
 | Recurring market conditions, memory extraction | `MARKET_MEMORY_SKILL.md` |
+| Shared memory governance, durable decision context, gBrain continuity | `shared_ai_bootstrap/MEMORY_POLICY.md` and `shared_ai_bootstrap/GBRAIN_ARCHITECTURE.md` as advisory references; use exactly one task skill for execution |
 
 ## Router Links
 
@@ -63,6 +64,8 @@ State the selected skill, reason, allowed reads, allowed writes, and next safe a
 ## Do-Not-Touch Boundaries
 
 Do not modify trading repo files, runtime data, replay logic, strategies, wallet/risk/execution code, or secrets.
+
+Phase 57C shared memory references do not authorize protected runtime repo scans, replay execution, trading actions, truth promotion, or broad vault rewriting.
 
 ## Safety Rules
 

@@ -41,6 +41,23 @@ Use this immediately after `START_HERE_FOR_ALL_AGENTS.md` and before research, a
 
 For deterministic routing, use `shared_ai_bootstrap/SKILL_ROUTING_PROTOCOL.md` or Hermes `--route-skill`.
 
+## Phase 57C Memory Context
+
+When the task involves shared memory, durable decisions, or gBrain continuity, read only the task-relevant Phase 57C memory documents after the required startup files:
+
+- `shared_ai_bootstrap/MEMORY_POLICY.md`
+- `shared_ai_bootstrap/GBRAIN_ARCHITECTURE.md`
+- `obsidian_quant_research_os/57_DECISION_MEMORY/README.md`
+
+The shared memory layer is research-only:
+
+- Memory is advisory context, not truth.
+- Operator review is required for durable decisions.
+- Decision Memory has no trading authority.
+- Decision Memory has no replay authority.
+- Decision Memory has no protected runtime repo access.
+- Decision Memory does not permit broad vault rewriting.
+
 ## Evidence Requirements
 
 - Facts require validation.
@@ -76,6 +93,7 @@ Every task response should include files read, files created or modified, eviden
 - Skills are guidance only.
 - Skills do not authorize runtime changes.
 - Skills do not promote hypotheses into facts.
+- Skills do not authorize shared memory to promote truth, execute replay, trade, or mutate runtime behavior.
 
 ## Next Action
 
