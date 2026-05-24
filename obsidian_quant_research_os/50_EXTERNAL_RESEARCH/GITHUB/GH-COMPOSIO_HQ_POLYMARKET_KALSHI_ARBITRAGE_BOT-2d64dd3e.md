@@ -27,7 +27,7 @@ This GitHub repository may contain code or research relevant to active frontiers
 - Language: TypeScript
 - Stars: 78
 - Search query: polymarket api trading bot
-- Discovery date: 2026-05-22T17:26:25.754293+00:00
+- Discovery date: 2026-05-24T17:56:37.393784+00:00
 
 ## Open Questions
 

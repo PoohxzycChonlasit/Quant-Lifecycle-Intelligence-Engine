@@ -4,7 +4,7 @@
 
 GitHub repository discovery candidate: kaushikjadhav01/Stock-Market-Prediction-Web-App-using-Machine-Learning-And-Sentiment-Analysis.
 Description: Stock Market Prediction Web App based on Machine Learning and Sentiment Analysis of Tweets (API keys included in code). .
-Language: Python. Stars: 881.
+Language: Python. Stars: 882.
 Operator review required before sourcing.
 
 ## Linked Entities
@@ -25,9 +25,9 @@ This GitHub repository may contain code or research relevant to active frontiers
 - Description: Stock Market Prediction Web App based on Machine Learning and Sentiment Analysis of Tweets (API keys included in code). The front end of the Web App is based on Flask and Wordpress. The App forecasts 
 - URL: https://github.com/kaushikjadhav01/Stock-Market-Prediction-Web-App-using-Machine-Learning-And-Sentiment-Analysis
 - Language: Python
-- Stars: 881
+- Stars: 882
 - Search query: prediction market forecasting python
-- Discovery date: 2026-05-22T17:26:25.754293+00:00
+- Discovery date: 2026-05-24T17:56:37.393784+00:00
 
 ## Open Questions
 

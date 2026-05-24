@@ -4,7 +4,7 @@
 
 GitHub repository discovery candidate: rk2900/DLF.
 Description: Deep learning for flexible market price modeling (landscape forecasting) in real-time bidding advertising. An implementa.
-Language: Python. Stars: 72.
+Language: Python. Stars: 73.
 Operator review required before sourcing.
 
 ## Linked Entities
@@ -25,9 +25,9 @@ This GitHub repository may contain code or research relevant to active frontiers
 - Description: Deep learning for flexible market price modeling (landscape forecasting) in real-time bidding advertising. An implementation of our KDD 2019 paper with some other (Python) implemented prediction model
 - URL: https://github.com/rk2900/DLF
 - Language: Python
-- Stars: 72
+- Stars: 73
 - Search query: prediction market forecasting python
-- Discovery date: 2026-05-22T17:26:25.754293+00:00
+- Discovery date: 2026-05-24T17:56:37.393784+00:00
 
 ## Open Questions
 

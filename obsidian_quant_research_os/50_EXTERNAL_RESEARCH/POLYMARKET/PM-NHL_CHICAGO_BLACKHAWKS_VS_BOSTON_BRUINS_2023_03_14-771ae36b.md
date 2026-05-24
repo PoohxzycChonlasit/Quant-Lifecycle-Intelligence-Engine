@@ -25,7 +25,7 @@ This Polymarket market may provide signal for prediction and probability researc
 - Volume: N/A
 - Liquidity: N/A
 - End date: unknown
-- Discovery date: 2026-05-22T17:26:28.758679+00:00
+- Discovery date: 2026-05-24T17:56:40.183618+00:00
 
 ## Open Questions
 

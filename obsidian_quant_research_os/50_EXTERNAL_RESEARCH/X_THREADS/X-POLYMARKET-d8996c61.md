@@ -24,7 +24,7 @@ This X account (@polymarket) was operator-approved as an external signal source.
 - Handle: @polymarket
 - Category: prediction_markets
 - Approved by: operator
-- Discovery date: 2026-05-22T17:26:25.749296+00:00
+- Discovery date: 2026-05-24T17:56:37.382169+00:00
 - Autonomous expansion: No
 
 ## Fields

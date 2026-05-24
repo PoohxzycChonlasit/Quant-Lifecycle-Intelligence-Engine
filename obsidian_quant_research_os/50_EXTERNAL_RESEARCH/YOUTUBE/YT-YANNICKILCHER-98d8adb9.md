@@ -26,7 +26,7 @@ This YouTube channel (Yannic Kilcher) was operator-approved as an external resea
 - Handle: @yannickilcher
 - Category: ml_research
 - Approved by: operator
-- Discovery date: 2026-05-22T17:26:25.739959+00:00
+- Discovery date: 2026-05-24T17:56:37.369659+00:00
 - Transcript scraping: No
 
 ## Open Questions
