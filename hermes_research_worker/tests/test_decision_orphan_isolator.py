@@ -504,5 +504,247 @@ class TestReadOnlyChecks(unittest.TestCase):
         self.assertFalse(r2["vault_mutated"])
 
 
+# ---------------------------------------------------------------------------
+# Phase 60K: Integration tests for graph_repair_monitor + ontology_pressure_monitor
+# ---------------------------------------------------------------------------
+
+from graph_repair_monitor import load_isolation_registry, build_graph_repair_status
+from ontology_pressure_monitor import (
+    _read_isolation_count,
+    _read_graph_metrics,
+    collect_vault_metrics,
+    compute_pressure_breakdown,
+)
+
+
+class TestLoadIsolationRegistry(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write_registry(self, stems: list[str]) -> Path:
+        p = self.tmp / "isolated_decisions.json"
+        data = {s: {"isolation_reason": "ARCHIVED_STATE", "isolated_at": "2026-05-24T00:00:00Z"} for s in stems}
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return p
+
+    def test_empty_dir_returns_empty_frozenset(self):
+        result = load_isolation_registry(self.tmp / "nonexistent.json")
+        self.assertEqual(result, frozenset())
+
+    def test_returns_stems_from_registry(self):
+        p = self._write_registry(["DM-001", "DM-002", "DM-003"])
+        result = load_isolation_registry(p)
+        self.assertEqual(result, frozenset(["DM-001", "DM-002", "DM-003"]))
+
+    def test_malformed_json_returns_empty(self):
+        p = self.tmp / "bad.json"
+        p.write_text("{not valid json}", encoding="utf-8")
+        result = load_isolation_registry(p)
+        self.assertEqual(result, frozenset())
+
+    def test_non_dict_json_returns_empty(self):
+        p = self.tmp / "list.json"
+        p.write_text('["DM-001", "DM-002"]', encoding="utf-8")
+        result = load_isolation_registry(p)
+        self.assertEqual(result, frozenset())
+
+
+class TestGraphRepairMonitorIsolation(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write_registry(self, stems: list[str]) -> Path:
+        p = self.tmp / "isolated_decisions.json"
+        data = {s: {"isolation_reason": "ARCHIVED_STATE"} for s in stems}
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return p
+
+    def _make_vault(self, dm_stems: list[str]) -> Path:
+        vault = self.tmp / "vault"
+        dm = vault / "57_DECISION_MEMORY"
+        dm.mkdir(parents=True)
+        for stem in dm_stems:
+            (dm / f"{stem}.md").write_text(f"# {stem}\n", encoding="utf-8")
+        return vault
+
+    def test_isolated_orphans_excluded_from_active_count(self):
+        vault = self._make_vault(["DM-ARCH-001", "DM-ARCH-002", "DM-REAL-003"])
+        registry = self._write_registry(["DM-ARCH-001", "DM-ARCH-002"])
+        out_dir = self.tmp / "graph_out"
+        result = build_graph_repair_status(output_dir=out_dir, vault_dir=vault,
+                                           isolation_registry_path=registry)
+        self.assertEqual(result["isolated_orphan_count"], 2)
+        self.assertEqual(result["active_orphan_count"], result["raw_orphan_count"] - 2)
+
+    def test_raw_orphan_count_preserved(self):
+        vault = self._make_vault(["DM-ARCH-001", "DM-REAL-002"])
+        registry = self._write_registry(["DM-ARCH-001"])
+        out_dir = self.tmp / "graph_out"
+        result = build_graph_repair_status(output_dir=out_dir, vault_dir=vault,
+                                           isolation_registry_path=registry)
+        self.assertGreaterEqual(result["raw_orphan_count"], result["active_orphan_count"])
+        self.assertEqual(result["raw_orphan_count"] - result["isolated_orphan_count"],
+                         result["active_orphan_count"])
+
+    def test_no_registry_active_equals_raw(self):
+        vault = self._make_vault(["DM-001", "DM-002"])
+        out_dir = self.tmp / "graph_out"
+        result = build_graph_repair_status(output_dir=out_dir, vault_dir=vault,
+                                           isolation_registry_path=self.tmp / "nonexistent.json")
+        self.assertEqual(result["isolated_orphan_count"], 0)
+        self.assertEqual(result["active_orphan_count"], result["raw_orphan_count"])
+
+    def test_active_orphan_ratio_lower_than_raw_when_isolated(self):
+        vault = self._make_vault(["DM-ARCH-001", "DM-ARCH-002", "DM-ARCH-003", "DM-REAL-004"])
+        registry = self._write_registry(["DM-ARCH-001", "DM-ARCH-002", "DM-ARCH-003"])
+        out_dir = self.tmp / "graph_out"
+        result = build_graph_repair_status(output_dir=out_dir, vault_dir=vault,
+                                           isolation_registry_path=registry)
+        self.assertLessEqual(result["active_orphan_ratio"], result["orphan_ratio"])
+
+    def test_graph_health_uses_active_ratio(self):
+        # Create enough orphans to be CRITICAL by raw count, but low by active count
+        all_stems = [f"DM-ARCH-{i:03}" for i in range(20)] + ["DM-REAL-001"]
+        vault = self._make_vault(all_stems)
+        # Isolate all except the real one
+        registry = self._write_registry([f"DM-ARCH-{i:03}" for i in range(20)])
+        out_dir = self.tmp / "graph_out"
+        result = build_graph_repair_status(output_dir=out_dir, vault_dir=vault,
+                                           isolation_registry_path=registry)
+        # active_orphan_count = 1, active_orphan_ratio = 1/21 ~ 4.8% → HEALTHY
+        self.assertIn(result["graph_health"], ("HEALTHY", "WARNING"))
+
+    def test_status_json_written(self):
+        vault = self._make_vault(["DM-001"])
+        out_dir = self.tmp / "graph_out"
+        build_graph_repair_status(output_dir=out_dir, vault_dir=vault)
+        self.assertTrue((out_dir / "graph_repair_status.json").exists())
+
+
+class TestReadIsolationCount(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write_registry(self, stems: list[str]) -> Path:
+        p = self.tmp / "isolated_decisions.json"
+        data = {s: {"isolation_reason": "ARCHIVED_STATE"} for s in stems}
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return p
+
+    def test_no_registry_returns_zero(self):
+        self.assertEqual(_read_isolation_count(self.tmp / "nonexistent.json"), 0)
+
+    def test_count_matches_registry_size(self):
+        p = self._write_registry(["DM-001", "DM-002", "DM-003"])
+        self.assertEqual(_read_isolation_count(p), 3)
+
+    def test_empty_registry_returns_zero(self):
+        p = self.tmp / "empty.json"
+        p.write_text("{}", encoding="utf-8")
+        self.assertEqual(_read_isolation_count(p), 0)
+
+    def test_malformed_json_returns_zero(self):
+        p = self.tmp / "bad.json"
+        p.write_text("{bad", encoding="utf-8")
+        self.assertEqual(_read_isolation_count(p), 0)
+
+
+class TestOntologyPressureIsolation(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write_graph_summary(self, orphan_notes: int, total: int) -> Path:
+        p = self.tmp / "graph_link_summary.json"
+        p.write_text(json.dumps({
+            "orphan_notes": orphan_notes,
+            "total_notes_scanned": total,
+            "graph_density": 0.5,
+            "total_entity_links": 10,
+            "total_frontier_links": 5,
+        }), encoding="utf-8")
+        return p
+
+    def _write_registry(self, count: int) -> Path:
+        p = self.tmp / "isolated_decisions.json"
+        data = {f"DM-{i:03}": {"isolation_reason": "ARCHIVED_STATE"} for i in range(count)}
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return p
+
+    def test_active_orphan_ratio_lower_than_raw(self):
+        graph_path = self._write_graph_summary(orphan_notes=97, total=200)
+        reg_path = self._write_registry(count=84)
+        metrics = _read_graph_metrics(graph_path=graph_path, registry_path=reg_path)
+        self.assertLess(metrics["active_orphan_ratio"], metrics["orphan_ratio"])
+
+    def test_isolated_count_in_metrics(self):
+        graph_path = self._write_graph_summary(orphan_notes=97, total=200)
+        reg_path = self._write_registry(count=84)
+        metrics = _read_graph_metrics(graph_path=graph_path, registry_path=reg_path)
+        self.assertEqual(metrics["isolated_orphan_count"], 84)
+
+    def test_no_registry_active_ratio_equals_raw(self):
+        graph_path = self._write_graph_summary(orphan_notes=97, total=200)
+        metrics = _read_graph_metrics(graph_path=graph_path,
+                                      registry_path=self.tmp / "nonexistent.json")
+        self.assertEqual(metrics["active_orphan_ratio"], metrics["orphan_ratio"])
+
+    def test_active_orphan_ratio_not_negative(self):
+        # isolated_count > orphan_notes — should floor at 0
+        graph_path = self._write_graph_summary(orphan_notes=10, total=200)
+        reg_path = self._write_registry(count=999)
+        metrics = _read_graph_metrics(graph_path=graph_path, registry_path=reg_path)
+        self.assertGreaterEqual(metrics["active_orphan_ratio"], 0.0)
+
+    def test_graph_pressure_uses_active_ratio(self):
+        # Raw ratio: 97/200 = 0.485 → HIGH (threshold 0.50 for HIGH, 0.40 for WARNING)
+        # Active after 84 isolated: 13/200 = 0.065 → NORMAL
+        graph_path = self._write_graph_summary(orphan_notes=97, total=200)
+        reg_path = self._write_registry(count=84)
+        metrics = {
+            "note_count": 200,
+            "entity_count": 5,
+            "frontier_count": 3,
+            "external_queue_size": 10,
+            "decision_volume": 5,
+            "orphan_ratio": 97 / 200,
+            "active_orphan_ratio": 13 / 200,
+            "isolated_orphan_count": 84,
+        }
+        breakdown = compute_pressure_breakdown(metrics)
+        self.assertIn(breakdown["GRAPH_PRESSURE"]["state"], ("NORMAL", "WARNING"))
+
+    def test_graph_pressure_fallback_to_raw_when_no_active(self):
+        # active_orphan_ratio is None → falls back to raw
+        metrics = {
+            "note_count": 200,
+            "entity_count": 5,
+            "frontier_count": 3,
+            "external_queue_size": 10,
+            "decision_volume": 5,
+            "orphan_ratio": 0.65,
+            "active_orphan_ratio": None,
+            "isolated_orphan_count": 0,
+        }
+        breakdown = compute_pressure_breakdown(metrics)
+        self.assertEqual(breakdown["GRAPH_PRESSURE"]["state"], "CRITICAL")
+
+    def test_unavailable_graph_summary_returns_none_active_ratio(self):
+        metrics = _read_graph_metrics(graph_path=self.tmp / "nonexistent.json",
+                                      registry_path=self.tmp / "nonexistent2.json")
+        self.assertIsNone(metrics["active_orphan_ratio"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,7 @@ from hermes_paths import HERMES, OBSIDIAN_VAULT
 # ---------------------------------------------------------------------------
 
 GRAPH_REPAIR_DIR = HERMES / "outputs" / "graph_repair"
+ISOLATION_REGISTRY_PATH = HERMES / "outputs" / "decision_orphan_isolation" / "isolated_decisions.json"
 
 GRAPH_REPAIR_STATUS_JSON  = GRAPH_REPAIR_DIR / "graph_repair_status.json"
 ORPHAN_CLUSTERS_JSON      = GRAPH_REPAIR_DIR / "orphan_clusters.json"
@@ -96,6 +97,20 @@ MAX_NOTES_PER_CLUSTER    = 20
 
 def _now_iso() -> str:
     return datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def load_isolation_registry(registry_path: Path | None = None) -> frozenset[str]:
+    """Return the set of stems recorded in the decision orphan isolation registry."""
+    path = registry_path or ISOLATION_REGISTRY_PATH
+    if not path.exists():
+        return frozenset()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return frozenset(data.keys())
+    except (json.JSONDecodeError, OSError):
+        pass
+    return frozenset()
 
 
 def extract_link_stems(content: str) -> set[str]:
@@ -320,6 +335,7 @@ def compute_bidirectional_density(
 def build_graph_repair_status(
     output_dir: Path | None = None,
     vault_dir: Path | None = None,
+    isolation_registry_path: Path | None = None,
 ) -> dict[str, Any]:
     """Scan vault link graph and compute repair metrics. Writes 4 JSON outputs."""
     out_dir = output_dir or GRAPH_REPAIR_DIR
@@ -331,8 +347,16 @@ def build_graph_repair_status(
 
     total_scanned = len(outlinks)
     orphan_notes = find_orphan_notes(outlinks, inlinks, stem_to_folder)
-    orphan_count = len(orphan_notes)
-    orphan_ratio = round(orphan_count / max(total_scanned, 1), 4)
+    raw_orphan_count = len(orphan_notes)
+    orphan_ratio = round(raw_orphan_count / max(total_scanned, 1), 4)
+
+    isolated_stems = load_isolation_registry(isolation_registry_path)
+    isolated_orphan_count = sum(
+        1 for o in orphan_notes if o["note_name"] in isolated_stems
+    )
+    active_orphan_count = raw_orphan_count - isolated_orphan_count
+    active_orphan_ratio = round(active_orphan_count / max(total_scanned, 1), 4)
+
     orphan_clusters = find_orphan_clusters(orphan_notes)
     broken_chains = find_broken_entity_chains(vault, inlinks, stem_to_folder)
     isolated_frontiers = find_isolated_frontiers(vault, inlinks, stem_to_folder)
@@ -340,7 +364,7 @@ def build_graph_repair_status(
     bidir_density = compute_bidirectional_density(outlinks, inlinks)
 
     graph_health = assign_graph_health(
-        orphan_ratio, len(broken_chains), len(isolated_frontiers)
+        active_orphan_ratio, len(broken_chains), len(isolated_frontiers)
     )
 
     entity_stems = [s for s, f in stem_to_folder.items() if f == _ENTITY_FOLDER]
@@ -350,8 +374,12 @@ def build_graph_repair_status(
         "generated_at": ts,
         "graph_health": graph_health,
         "total_scanned": total_scanned,
-        "orphan_count": orphan_count,
+        "orphan_count": raw_orphan_count,
+        "raw_orphan_count": raw_orphan_count,
+        "isolated_orphan_count": isolated_orphan_count,
+        "active_orphan_count": active_orphan_count,
         "orphan_ratio": orphan_ratio,
+        "active_orphan_ratio": active_orphan_ratio,
         "orphan_cluster_count": len(orphan_clusters),
         "broken_entity_chain_count": len(broken_chains),
         "isolated_frontier_count": len(isolated_frontiers),
@@ -371,8 +399,11 @@ def build_graph_repair_status(
     # orphan_clusters.json
     orphan_out: dict[str, Any] = {
         "generated_at": ts,
-        "orphan_count": orphan_count,
+        "orphan_count": raw_orphan_count,
+        "active_orphan_count": active_orphan_count,
+        "isolated_orphan_count": isolated_orphan_count,
         "orphan_ratio": orphan_ratio,
+        "active_orphan_ratio": active_orphan_ratio,
         "cluster_count": len(orphan_clusters),
         "clusters": orphan_clusters,
         "all_orphans": orphan_notes[:MAX_ORPHANS_IN_REPORT],
@@ -430,7 +461,11 @@ def graph_repair_status_check(output_dir: Path | None = None) -> dict[str, Any]:
             "generated_at": data.get("generated_at", ""),
             "total_scanned": data.get("total_scanned", 0),
             "orphan_count": data.get("orphan_count", 0),
+            "raw_orphan_count": data.get("raw_orphan_count", data.get("orphan_count", 0)),
+            "isolated_orphan_count": data.get("isolated_orphan_count", 0),
+            "active_orphan_count": data.get("active_orphan_count", data.get("orphan_count", 0)),
             "orphan_ratio": data.get("orphan_ratio", 0.0),
+            "active_orphan_ratio": data.get("active_orphan_ratio", data.get("orphan_ratio", 0.0)),
             "orphan_cluster_count": data.get("orphan_cluster_count", 0),
             "broken_entity_chain_count": data.get("broken_entity_chain_count", 0),
             "isolated_frontier_count": data.get("isolated_frontier_count", 0),

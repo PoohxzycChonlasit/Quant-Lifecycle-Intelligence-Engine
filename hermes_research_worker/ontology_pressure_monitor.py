@@ -56,6 +56,9 @@ DECISION_MEMORY_FOLDER   = "57_DECISION_MEMORY"
 # Graph link summary (read-only reference)
 GRAPH_LINK_SUMMARY = HERMES / "outputs" / "graph_intelligence" / "graph_link_summary.json"
 
+# Decision orphan isolation registry (Phase 60J)
+ISOLATION_REGISTRY_PATH = HERMES / "outputs" / "decision_orphan_isolation" / "isolated_decisions.json"
+
 # Active folder recency window
 ACTIVE_WINDOW_DAYS = 7.0
 
@@ -90,6 +93,18 @@ def assign_pressure_state(value: float, warn: float, high: float, critical: floa
     if value >= warn:
         return "WARNING"
     return "NORMAL"
+
+
+def _read_isolation_count(registry_path: Path | None = None) -> int:
+    """Return count of decision-memory stems in the orphan isolation registry."""
+    path = registry_path or ISOLATION_REGISTRY_PATH
+    if not path.exists():
+        return 0
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return len(data) if isinstance(data, dict) else 0
+    except (json.JSONDecodeError, OSError):
+        return 0
 
 
 def pressure_state_severity(state: str) -> int:
@@ -177,15 +192,25 @@ def _active_folder_count(vault: Path) -> int:
     return count
 
 
-def _read_graph_metrics(graph_path: Path | None = None) -> dict[str, Any]:
-    """Read orphan ratio and density from graph_link_summary.json if available."""
+def _read_graph_metrics(
+    graph_path: Path | None = None,
+    registry_path: Path | None = None,
+) -> dict[str, Any]:
+    """Read orphan ratio and density from graph_link_summary.json if available.
+
+    Also reads the decision orphan isolation registry (Phase 60J) to compute
+    active_orphan_ratio — the orphan ratio excluding archived/test isolated stems.
+    """
     path = graph_path or GRAPH_LINK_SUMMARY
+    isolated_count = _read_isolation_count(registry_path)
     if not path.exists():
         return {
             "graph_density": None,
             "orphan_notes": None,
             "total_notes_scanned": None,
             "orphan_ratio": None,
+            "active_orphan_ratio": None,
+            "isolated_orphan_count": isolated_count,
             "total_entity_links": None,
             "total_frontier_links": None,
             "source": "unavailable",
@@ -195,11 +220,15 @@ def _read_graph_metrics(graph_path: Path | None = None) -> dict[str, Any]:
         orphan = data.get("orphan_notes", 0) or 0
         total = data.get("total_notes_scanned", 1) or 1
         orphan_ratio = round(orphan / max(total, 1), 4)
+        active_orphan = max(0, orphan - isolated_count)
+        active_orphan_ratio = round(active_orphan / max(total, 1), 4)
         return {
             "graph_density": data.get("graph_density"),
             "orphan_notes": orphan,
             "total_notes_scanned": total,
             "orphan_ratio": orphan_ratio,
+            "active_orphan_ratio": active_orphan_ratio,
+            "isolated_orphan_count": isolated_count,
             "total_entity_links": data.get("total_entity_links"),
             "total_frontier_links": data.get("total_frontier_links"),
             "source": "graph_link_summary.json",
@@ -210,6 +239,8 @@ def _read_graph_metrics(graph_path: Path | None = None) -> dict[str, Any]:
             "orphan_notes": None,
             "total_notes_scanned": None,
             "orphan_ratio": None,
+            "active_orphan_ratio": None,
+            "isolated_orphan_count": isolated_count,
             "total_entity_links": None,
             "total_frontier_links": None,
             "source": "read_error",
@@ -253,6 +284,8 @@ def collect_vault_metrics(
         "active_folder_count": active_folders,
         "graph_density": graph["graph_density"],
         "orphan_ratio": graph["orphan_ratio"],
+        "active_orphan_ratio": graph["active_orphan_ratio"],
+        "isolated_orphan_count": graph["isolated_orphan_count"],
         "orphan_notes": graph["orphan_notes"],
         "total_notes_scanned": graph["total_notes_scanned"],
         "total_entity_links": graph["total_entity_links"],
@@ -269,6 +302,7 @@ def compute_pressure_breakdown(metrics: dict[str, Any]) -> dict[str, Any]:
     ext_queue_size    = metrics["external_queue_size"]
     decision_vol      = metrics["decision_volume"]
     orphan_ratio      = metrics.get("orphan_ratio")
+    active_orphan_ratio = metrics.get("active_orphan_ratio")
 
     # ENTITY_CAPACITY
     w, h, c = THRESHOLDS["entity_capacity"]
@@ -295,11 +329,13 @@ def compute_pressure_breakdown(metrics: dict[str, Any]) -> dict[str, Any]:
     qp_state = assign_pressure_state(ext_queue_size, w, h, c)
     qp_pct = round(ext_queue_size / max(c, 1) * 100, 1)
 
-    # GRAPH_PRESSURE
+    # GRAPH_PRESSURE — use active_orphan_ratio (excludes isolated archived/test records)
+    # Fall back to raw orphan_ratio if no isolation registry exists yet.
     gw, gh, gc = THRESHOLDS["graph_pressure_orphan"]
-    if orphan_ratio is not None:
-        gp_state = assign_pressure_state(orphan_ratio, gw, gh, gc)
-        gp_pct = round(orphan_ratio * 100, 1)
+    _ratio_for_pressure = active_orphan_ratio if active_orphan_ratio is not None else orphan_ratio
+    if _ratio_for_pressure is not None:
+        gp_state = assign_pressure_state(_ratio_for_pressure, gw, gh, gc)
+        gp_pct = round(_ratio_for_pressure * 100, 1)
     else:
         gp_state = "NORMAL"
         gp_pct = 0.0
@@ -344,9 +380,12 @@ def compute_pressure_breakdown(metrics: dict[str, Any]) -> dict[str, Any]:
         },
         "GRAPH_PRESSURE": {
             "state": gp_state,
-            "value": orphan_ratio,
+            "value": _ratio_for_pressure,
+            "raw_orphan_ratio": orphan_ratio,
+            "active_orphan_ratio": active_orphan_ratio,
+            "isolated_orphan_count": metrics.get("isolated_orphan_count", 0),
             "capacity_pct": gp_pct,
-            "note": "Orphan ratio from graph_link_summary.json",
+            "note": "Uses active_orphan_ratio (excludes isolated archived/test records) if available.",
             "thresholds": {"warn": gw, "high": gh, "critical": gc},
         },
         "EXTERNAL_RESEARCH_PRESSURE": {
@@ -395,6 +434,8 @@ def build_ontology_pressure_status(
             "active_folder_count": metrics["active_folder_count"],
             "graph_density": metrics["graph_density"],
             "orphan_ratio": metrics["orphan_ratio"],
+            "active_orphan_ratio": metrics.get("active_orphan_ratio"),
+            "isolated_orphan_count": metrics.get("isolated_orphan_count", 0),
         },
         "safety": {
             "runtime_behavior_changed": False,
