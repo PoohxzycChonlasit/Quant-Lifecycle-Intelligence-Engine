@@ -15,8 +15,15 @@ import re
 from pathlib import Path
 from typing import Any
 
+from bridge_pipeline_gate import (
+    check_bridge_gate,
+    compute_bridge_cluster_key,
+    record_bridge_gate_decision,
+)
+from discovery_query_cooldown import DISCOVERY_COOLDOWN_DIR
 from hermes_external_watchlist import is_noise_query
 from hermes_paths import HERMES, OBSIDIAN_VAULT
+from ingestion_dedup_gate import INGESTION_GATE_DIR
 
 
 OUTPUT_DIR = HERMES / "outputs" / "external_watchlist"
@@ -353,6 +360,10 @@ def build_discovery_bridge(
     generated_proposal_dir: Path = GENERATED_PROPOSAL_DIR,
     create_proposals: bool = False,
     max_proposals: int = 3,
+    gate_state_dir: Path = INGESTION_GATE_DIR,
+    cooldown_registry_dir: Path = DISCOVERY_COOLDOWN_DIR,
+    decisions_dir: Path | None = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     vault_root = Path(vault_root)
     output_dir = Path(output_dir)
@@ -361,13 +372,60 @@ def build_discovery_bridge(
     records = _index_records(Path(index_dir))
     syntheses: list[dict[str, Any]] = []
     proposals: list[dict[str, Any]] = []
+    gate_decisions: list[dict[str, Any]] = []
     duplicates_skipped = 0
     noise_blocked = 0
+    gate_blocked = 0
     for candidate in candidates:
         match = _match_candidate(candidate, records)
         if not (match["matched_entities"] or match["matched_frontiers"] or match["matched_contradictions"]):
             continue
-        bridge = _write_bridge_note(bridge_dir, candidate, match)
+        title = _synthesis_title(candidate, match)
+        matched_frontiers = match.get("matched_frontiers", [])
+        primary_frontier = matched_frontiers[0] if matched_frontiers else ""
+        cluster_key = compute_bridge_cluster_key(
+            primary_frontier,
+            title,
+            candidate.get("query", ""),
+        )
+        gate = check_bridge_gate(
+            item_type="bridge_synthesis",
+            cluster_key=cluster_key,
+            source_type="bridge",
+            title=title,
+            url=candidate.get("provider_url", ""),
+            query=candidate.get("query", ""),
+            batch_id=candidate.get("category", ""),
+            representative_key=title,
+            vault_dir=vault_root,
+            gate_state_dir=Path(gate_state_dir),
+            cooldown_registry_dir=Path(cooldown_registry_dir),
+        )
+        gate_decisions.append(gate)
+        if gate["action"] == "SKIP":
+            gate_blocked += 1
+            record_bridge_gate_decision(gate, decisions_dir=decisions_dir, dry_run=dry_run)
+            continue
+        if dry_run:
+            record_bridge_gate_decision(gate, decisions_dir=decisions_dir, dry_run=True, record_allowed=True)
+            bridge = {
+                "title": title,
+                "note_path": str(_bridge_note_path(bridge_dir, candidate, title)),
+                "source_discovery_candidate": candidate["path"],
+                "discovery_provider": candidate["discovery_provider"],
+                "priority": candidate["priority"],
+                "external_truth_status": "unverified",
+                "trust_status": "CANDIDATE_SOURCE",
+                "confidence": "weak_signal",
+                "operator_review": "required",
+                "matched_entities": match["matched_entities"],
+                "matched_frontiers": match["matched_frontiers"],
+                "matched_contradictions": match["matched_contradictions"],
+                "noise_risk": candidate["noise_risk"],
+                "dry_run": True,
+            }
+        else:
+            bridge = _write_bridge_note(bridge_dir, candidate, match)
         syntheses.append(bridge)
         if not create_proposals:
             continue
@@ -375,6 +433,8 @@ def build_discovery_bridge(
             noise_blocked += 1
             continue
         if len(proposals) >= max_proposals:
+            continue
+        if dry_run:
             continue
         proposal = _write_proposal(Path(generated_proposal_dir), bridge)
         if proposal.pop("duplicate"):
@@ -387,6 +447,21 @@ def build_discovery_bridge(
         "candidates_loaded": len(candidates),
         "candidates_bridged": len(syntheses),
         "bridge_syntheses": syntheses,
+        "bridge_gate_dry_run": dry_run,
+        "bridge_gate_checked_count": len(gate_decisions),
+        "bridge_gate_blocked_count": gate_blocked,
+        "bridge_gate_allowed_count": len(gate_decisions) - gate_blocked,
+        "bridge_gate_decisions": [
+            {
+                "item_type": item.get("item_type"),
+                "cluster_key": item.get("cluster_key"),
+                "decision": item.get("decision"),
+                "action": item.get("action"),
+                "blocked_by": item.get("blocked_by"),
+                "reason": item.get("reason"),
+            }
+            for item in gate_decisions
+        ],
         "proposals_created_count": len(proposals),
         "proposals_created": proposals,
         "duplicates_skipped": duplicates_skipped,
@@ -397,18 +472,19 @@ def build_discovery_bridge(
         "replay_execution_used": False,
         "safety": _safety(),
     }
-    _write_json(output_dir / "latest_discovery_bridge.json", payload)
-    _write_json(
-        output_dir / "latest_discovery_bridge_digest.json",
-        {
-            "generated_at": _now_iso(),
-            "digest_message": format_discovery_bridge_digest(payload),
-            "candidates_bridged": payload["candidates_bridged"],
-            "proposals_created_count": payload["proposals_created_count"],
-            "safety": _safety(),
-        },
-    )
-    discovery_bridge_status(vault_root=vault_root, output_dir=output_dir, latest=payload)
+    if not dry_run:
+        _write_json(output_dir / "latest_discovery_bridge.json", payload)
+        _write_json(
+            output_dir / "latest_discovery_bridge_digest.json",
+            {
+                "generated_at": _now_iso(),
+                "digest_message": format_discovery_bridge_digest(payload),
+                "candidates_bridged": payload["candidates_bridged"],
+                "proposals_created_count": payload["proposals_created_count"],
+                "safety": _safety(),
+            },
+        )
+        discovery_bridge_status(vault_root=vault_root, output_dir=output_dir, latest=payload)
     return payload
 
 

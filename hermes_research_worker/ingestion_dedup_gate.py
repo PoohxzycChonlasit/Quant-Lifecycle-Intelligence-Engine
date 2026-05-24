@@ -39,6 +39,8 @@ DECISIONS = ("ALLOW", "WARNING", "BLOCK", "COOLDOWN")
 
 # Source subfolders relative to OBSIDIAN_VAULT
 SOURCE_SUBFOLDERS: list[tuple[str, str]] = [
+    ("50_EXTERNAL_RESEARCH/INGESTION_QUEUE/bridge_syntheses", "bridge"),
+    ("50_EXTERNAL_RESEARCH/INGESTION_QUEUE/discovery_candidates", "discovery"),
     ("INGESTION_QUEUE/bridge_syntheses", "bridge"),
     ("INGESTION_QUEUE/discovery_candidates", "discovery"),
     ("YOUTUBE", "youtube"),
@@ -85,8 +87,9 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 def extract_cluster_key(stem: str) -> str:
-    """Strip trailing hash suffix and normalise to uppercase."""
-    return _HASH_SUFFIX_RE.sub("", stem).upper().strip()
+    """Strip trailing hash suffix and normalise to uppercase hyphen key."""
+    key = re.sub(r"[\s_]+", "-", stem.strip())
+    return _HASH_SUFFIX_RE.sub("", key).upper().strip("-")
 
 
 def _gate_health_from_block_count(block_count: int) -> str:

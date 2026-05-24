@@ -224,6 +224,11 @@ from discovery_query_cooldown import (
     blocked_frontiers_check,
     cooldown_actions_check,
 )
+from bridge_pipeline_gate import bridge_gate_status
+from historical_saturation_bootstrap import (
+    build_historical_saturation_registry,
+    historical_saturation_status,
+)
 from cognition_compression_engine import (
     build_compression_status,
     compression_status_check,
@@ -2197,8 +2202,17 @@ def cmd_discovery_bridge(create_proposals: bool = False, notify_telegram: bool =
     if notify_telegram:
         notification = send_telegram_notification(format_discovery_bridge_digest(result))
         result["telegram_notification"] = notification
+        if result.get("bridge_gate_blocked_count", 0) > 0:
+            governance_msg = (
+                "Discovery bridge governance: "
+                f"skipped {result.get('bridge_gate_blocked_count', 0)} blocked/cooldown "
+                "bridge synthesis candidate(s). Advisory research queue unchanged for skipped items."
+            )
+            result["bridge_gate_telegram_notification"] = send_telegram_notification(governance_msg)
     print(f"  candidates_loaded     : {result['candidates_loaded']}")
     print(f"  candidates_bridged    : {result['candidates_bridged']}")
+    print(f"  bridge_gate_checked   : {result.get('bridge_gate_checked_count', 0)}")
+    print(f"  bridge_gate_skipped   : {result.get('bridge_gate_blocked_count', 0)}")
     print(f"  proposals_created     : {result['proposals_created_count']}")
     print(f"  duplicates_skipped    : {result['duplicates_skipped']}")
     print(f"  noise_blocked         : {result['noise_blocked_from_proposals']}")
@@ -2207,6 +2221,71 @@ def cmd_discovery_bridge(create_proposals: bool = False, notify_telegram: bool =
     print(f"  notify_telegram       : {'Yes' if notify_telegram else 'No'}")
     print(f"  notification_status   : {notification['status'] if notification else 'NOT_REQUESTED'}")
     print("  autonomous_browsing   : No")
+    print("  protected_repo_scanned: No")
+    print("  replay_execution      : No")
+    return result
+
+
+def cmd_bridge_gate_status() -> dict:
+    _section("BRIDGE-GATE-STATUS")
+    ensure_utf8_stdout()
+    result = bridge_gate_status()
+    print(f"  status                : {result.get('status', 'UNKNOWN')}")
+    print(f"  total_entries         : {result.get('total_entries', 0)}")
+    print(f"  blocked_skipped_count : {result.get('blocked_skipped_count', 0)}")
+    print(f"  dry_run_count         : {result.get('dry_run_count', 0)}")
+    print(f"  output_file           : {result.get('output_file', '')}")
+    print("  vault_mutated         : No")
+    print("  protected_repo_scanned: No")
+    print("  replay_execution      : No")
+    return result
+
+
+def cmd_bridge_gate_dry_run() -> dict:
+    _section("BRIDGE-GATE-DRY-RUN")
+    ensure_utf8_stdout()
+    result = build_discovery_bridge(dry_run=True)
+    print(f"  candidates_loaded     : {result.get('candidates_loaded', 0)}")
+    print(f"  bridge_gate_checked   : {result.get('bridge_gate_checked_count', 0)}")
+    print(f"  bridge_gate_allowed   : {result.get('bridge_gate_allowed_count', 0)}")
+    print(f"  bridge_gate_skipped   : {result.get('bridge_gate_blocked_count', 0)}")
+    print("  notes_created         : 0")
+    print("  proposals_created     : 0")
+    print("  vault_mutated         : No")
+    print("  protected_repo_scanned: No")
+    print("  replay_execution      : No")
+    return result
+
+
+def cmd_historical_saturation_bootstrap() -> dict:
+    _section("HISTORICAL-SATURATION-BOOTSTRAP")
+    ensure_utf8_stdout()
+    result = build_historical_saturation_registry()
+    print(f"  historical_clusters   : {result.get('historical_clusters_loaded', 0)}")
+    print(f"  blocklist_count       : {result.get('blocklist_count', 0)}")
+    print(f"  saturated_count       : {result.get('saturated_count', 0)}")
+    print(f"  warning_count         : {result.get('warning_count', 0)}")
+    print(f"  registry              : {result.get('outputs', {}).get('historical_saturation_registry', '')}")
+    print(f"  blocklist             : {result.get('outputs', {}).get('historical_blocklist', '')}")
+    print(f"  report                : {result.get('outputs', {}).get('saturation_bootstrap_report', '')}")
+    print("  vault_mutated         : No")
+    print("  protected_repo_scanned: No")
+    print("  replay_execution      : No")
+    print("  compression_executed  : No")
+    return result
+
+
+def cmd_historical_saturation_status() -> dict:
+    _section("HISTORICAL-SATURATION-STATUS")
+    ensure_utf8_stdout()
+    result = historical_saturation_status()
+    print(f"  status                : {result.get('status', 'UNKNOWN')}")
+    print(f"  historical_clusters   : {result.get('historical_clusters_loaded', 0)}")
+    print(f"  blocklist_count       : {result.get('blocklist_count', 0)}")
+    print(f"  saturated_count       : {result.get('saturated_count', 0)}")
+    print(f"  warning_count         : {result.get('warning_count', 0)}")
+    print(f"  output_file           : {result.get('output_file', '')}")
+    print("  vault_mutated         : No")
     print("  protected_repo_scanned: No")
     print("  replay_execution      : No")
     return result
@@ -5180,7 +5259,36 @@ def main() -> None:
         help="Read-only: show recommended discovery cooldown actions.",
     )
 
+    # Phase 60D โ€” Bridge Pipeline Gate Integration
+    parser.add_argument(
+        "--bridge-gate-status",
+        action="store_true",
+        help="Read-only: show bridge pipeline gate decisions from governance output.",
+    )
+    parser.add_argument(
+        "--bridge-gate-dry-run",
+        action="store_true",
+        help=(
+            "Run bridge pipeline gate checks without creating bridge notes, "
+            "candidate notes, proposals, replay, or trading actions."
+        ),
+    )
+
     # Phase 58D — Decision Link Enrichment
+    parser.add_argument(
+        "--historical-saturation-bootstrap",
+        action="store_true",
+        help=(
+            "Bootstrap historical duplicate saturation registry and blocklist "
+            "from saved compression/governance reports. No vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--historical-saturation-status",
+        action="store_true",
+        help="Read-only: show historical saturation registry status.",
+    )
+
     parser.add_argument(
         "--decision-link-enrich-status",
         action="store_true",
@@ -5412,6 +5520,10 @@ def main() -> None:
         args.frontier_saturation,
         args.blocked_frontiers,
         args.cooldown_actions,
+        args.bridge_gate_status,
+        args.bridge_gate_dry_run,
+        args.historical_saturation_bootstrap,
+        args.historical_saturation_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -6070,6 +6182,18 @@ def main() -> None:
 
     if args.cooldown_actions:
         cmd_cooldown_actions()
+
+    if args.bridge_gate_status:
+        cmd_bridge_gate_status()
+
+    if args.bridge_gate_dry_run:
+        cmd_bridge_gate_dry_run()
+
+    if args.historical_saturation_bootstrap:
+        cmd_historical_saturation_bootstrap()
+
+    if args.historical_saturation_status:
+        cmd_historical_saturation_status()
 
 
 if __name__ == "__main__":

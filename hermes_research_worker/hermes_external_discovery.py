@@ -18,8 +18,11 @@ from pathlib import Path
 from typing import Any
 import xml.etree.ElementTree as ET
 
+from bridge_pipeline_gate import check_bridge_gate, compute_bridge_cluster_key, record_bridge_gate_decision
+from discovery_query_cooldown import DISCOVERY_COOLDOWN_DIR
 from hermes_external_watchlist import is_noise_query, watchlist_summary
 from hermes_paths import HERMES, OBSIDIAN_VAULT
+from ingestion_dedup_gate import INGESTION_GATE_DIR
 
 
 SUPPORTED_SOURCE_TYPES = ["YOUTUBE", "GITHUB", "RSS", "BLOGS", "POLYMARKET"]
@@ -876,12 +879,18 @@ def run_mock_discovery(
     output_dir: Path = OUTPUT_DIR,
     priority: str | None = None,
     max_candidates: int = 40,
+    gate_state_dir: Path = INGESTION_GATE_DIR,
+    cooldown_registry_dir: Path = DISCOVERY_COOLDOWN_DIR,
+    decisions_dir: Path | None = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     provider = MockDiscoveryProvider()
     queries = _approved_queries(Path(output_dir), priority=priority, vault_root=Path(vault_root))
     results = provider.discover(queries)
     created_at = _now_iso()
     candidates: list[dict[str, Any]] = []
+    gate_decisions: list[dict[str, Any]] = []
+    gate_blocked = 0
     blocked = 0
     priority_distribution = {"P0": 0, "P1": 0, "P2": 0}
     for result in results:
@@ -889,9 +898,38 @@ def run_mock_discovery(
         for candidate in result.candidates:
             if len(candidates) >= max_candidates:
                 break
-            note_path = _candidate_note_path(Path(vault_root), candidate)
+            gate = check_bridge_gate(
+                item_type="discovery_candidate",
+                cluster_key=compute_bridge_cluster_key(candidate.title, candidate.query, candidate.provider_url),
+                source_type=candidate.source_type,
+                title=candidate.title,
+                url=candidate.provider_url,
+                query=candidate.query,
+                batch_id=candidate.category,
+                representative_key=candidate.title,
+                vault_dir=Path(vault_root),
+                gate_state_dir=Path(gate_state_dir),
+                cooldown_registry_dir=Path(cooldown_registry_dir),
+            )
+            gate_decisions.append(gate)
+            if gate["action"] == "SKIP":
+                gate_blocked += 1
+                record_bridge_gate_decision(gate, decisions_dir=decisions_dir, dry_run=dry_run)
+                continue
+            note_path = (
+                Path(vault_root)
+                / "50_EXTERNAL_RESEARCH"
+                / "INGESTION_QUEUE"
+                / "discovery_candidates"
+                / f"DISCOVERY-{candidate.discovery_provider}-{candidate.priority}-{_slug(candidate.query, 56)}-{_short_id(candidate.provider_url or candidate.query)}.md"
+                if dry_run
+                else _candidate_note_path(Path(vault_root), candidate)
+            )
             materialized = DiscoveryCandidate(**{**asdict(candidate), "note_path": str(note_path)})
-            note_path.write_text(_candidate_note_text(materialized, created_at), encoding="utf-8")
+            if dry_run:
+                record_bridge_gate_decision(gate, decisions_dir=decisions_dir, dry_run=True, record_allowed=True)
+            else:
+                note_path.write_text(_candidate_note_text(materialized, created_at), encoding="utf-8")
             item = asdict(materialized)
             candidates.append(item)
             priority_distribution[item["priority"]] = priority_distribution.get(item["priority"], 0) + 1
@@ -907,9 +945,25 @@ def run_mock_discovery(
             safety=_safety(),
         )
     )
-    _write_json(Path(output_dir) / "latest_discovery_candidates.json", payload)
-    build_discovery_digest(summary=payload, output_dir=Path(output_dir))
-    discovery_provider_status(vault_root=Path(vault_root), output_dir=Path(output_dir))
+    payload["bridge_gate_dry_run"] = dry_run
+    payload["bridge_gate_checked_count"] = len(gate_decisions)
+    payload["bridge_gate_blocked_count"] = gate_blocked
+    payload["bridge_gate_allowed_count"] = len(gate_decisions) - gate_blocked
+    payload["bridge_gate_decisions"] = [
+        {
+            "item_type": item.get("item_type"),
+            "cluster_key": item.get("cluster_key"),
+            "decision": item.get("decision"),
+            "action": item.get("action"),
+            "blocked_by": item.get("blocked_by"),
+            "reason": item.get("reason"),
+        }
+        for item in gate_decisions
+    ]
+    if not dry_run:
+        _write_json(Path(output_dir) / "latest_discovery_candidates.json", payload)
+        build_discovery_digest(summary=payload, output_dir=Path(output_dir))
+        discovery_provider_status(vault_root=Path(vault_root), output_dir=Path(output_dir))
     return payload
 
 
@@ -921,9 +975,15 @@ def _run_provider_results(
     output_dir: Path,
     priority: str | None,
     output_filename: str,
+    gate_state_dir: Path = INGESTION_GATE_DIR,
+    cooldown_registry_dir: Path = DISCOVERY_COOLDOWN_DIR,
+    decisions_dir: Path | None = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     created_at = _now_iso()
     candidates: list[dict[str, Any]] = []
+    gate_decisions: list[dict[str, Any]] = []
+    gate_blocked = 0
     blocked = 0
     network_statuses: list[str] = []
     priority_distribution = {"P0": 0, "P1": 0, "P2": 0}
@@ -931,9 +991,38 @@ def _run_provider_results(
         blocked += result.blocked_by_noise_filter
         network_statuses.append(result.network_status)
         for candidate in result.candidates:
-            note_path = _candidate_note_path(vault_root, candidate)
+            gate = check_bridge_gate(
+                item_type="discovery_candidate",
+                cluster_key=compute_bridge_cluster_key(candidate.title, candidate.query, candidate.provider_url),
+                source_type=candidate.source_type,
+                title=candidate.title,
+                url=candidate.provider_url,
+                query=candidate.query,
+                batch_id=candidate.category,
+                representative_key=candidate.title,
+                vault_dir=Path(vault_root),
+                gate_state_dir=Path(gate_state_dir),
+                cooldown_registry_dir=Path(cooldown_registry_dir),
+            )
+            gate_decisions.append(gate)
+            if gate["action"] == "SKIP":
+                gate_blocked += 1
+                record_bridge_gate_decision(gate, decisions_dir=decisions_dir, dry_run=dry_run)
+                continue
+            note_path = (
+                Path(vault_root)
+                / "50_EXTERNAL_RESEARCH"
+                / "INGESTION_QUEUE"
+                / "discovery_candidates"
+                / f"DISCOVERY-{candidate.discovery_provider}-{candidate.priority}-{_slug(candidate.query, 56)}-{_short_id(candidate.provider_url or candidate.query)}.md"
+                if dry_run
+                else _candidate_note_path(vault_root, candidate)
+            )
             materialized = DiscoveryCandidate(**{**asdict(candidate), "note_path": str(note_path)})
-            note_path.write_text(_candidate_note_text(materialized, created_at), encoding="utf-8")
+            if dry_run:
+                record_bridge_gate_decision(gate, decisions_dir=decisions_dir, dry_run=True, record_allowed=True)
+            else:
+                note_path.write_text(_candidate_note_text(materialized, created_at), encoding="utf-8")
             item = asdict(materialized)
             candidates.append(item)
             priority_distribution[item["priority"]] = priority_distribution.get(item["priority"], 0) + 1
@@ -955,12 +1044,28 @@ def _run_provider_results(
         "network_statuses": network_statuses,
         "priority_distribution": priority_distribution,
         "candidates": candidates,
+        "bridge_gate_dry_run": dry_run,
+        "bridge_gate_checked_count": len(gate_decisions),
+        "bridge_gate_blocked_count": gate_blocked,
+        "bridge_gate_allowed_count": len(gate_decisions) - gate_blocked,
+        "bridge_gate_decisions": [
+            {
+                "item_type": item.get("item_type"),
+                "cluster_key": item.get("cluster_key"),
+                "decision": item.get("decision"),
+                "action": item.get("action"),
+                "blocked_by": item.get("blocked_by"),
+                "reason": item.get("reason"),
+            }
+            for item in gate_decisions
+        ],
         "safety": _safety(real_web_requests_performed=real_web_performed),
     }
-    _write_json(output_dir / output_filename, payload)
-    _write_json(output_dir / "latest_discovery_candidates.json", payload)
-    build_discovery_digest(summary=payload, output_dir=output_dir)
-    real_provider_status(vault_root=vault_root, output_dir=output_dir)
+    if not dry_run:
+        _write_json(output_dir / output_filename, payload)
+        _write_json(output_dir / "latest_discovery_candidates.json", payload)
+        build_discovery_digest(summary=payload, output_dir=output_dir)
+        real_provider_status(vault_root=vault_root, output_dir=output_dir)
     return payload
 
 
