@@ -229,6 +229,11 @@ from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
     historical_saturation_status,
 )
+from compression_executor import (
+    apply_compression,
+    build_compression_plan as build_executor_compression_plan,
+    dry_run_compression,
+)
 from cognition_compression_engine import (
     build_compression_status,
     compression_status_check,
@@ -3710,6 +3715,38 @@ def cmd_external_ingestion_repeat_report() -> dict:
     return result
 
 
+def cmd_compression_executor_plan() -> dict:
+    _section("COMPRESSION-EXECUTOR-PLAN")
+    result = build_executor_compression_plan()
+    print(f"  cluster_count            : {result.get('cluster_count', 0)}")
+    print(f"  move_candidate_count     : {result.get('move_candidate_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  files_deleted            : No")
+    return result
+
+
+def cmd_compression_executor_dry_run() -> dict:
+    _section("COMPRESSION-EXECUTOR-DRY-RUN")
+    result = dry_run_compression()
+    print(f"  cluster_count            : {result.get('cluster_count', 0)}")
+    print(f"  would_move_count         : {result.get('would_move_count', 0)}")
+    print(f"  moved_count              : {result.get('moved_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  files_deleted            : No")
+    return result
+
+
+def cmd_compression_executor_apply(operator_approved: bool = False) -> dict:
+    _section("COMPRESSION-EXECUTOR-APPLY")
+    result = apply_compression(operator_approved=operator_approved)
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  cluster_count            : {result.get('cluster_count', 0)}")
+    print(f"  moved_count              : {result.get('moved_count', 0)}")
+    print(f"  operator_approved        : {'Yes' if operator_approved else 'No'}")
+    print("  files_deleted            : No")
+    return result
+
+
 def cmd_governance_notify() -> dict:
     """Run governance check across all channels. Send priority notifications only."""
     _section("GOVERNANCE-NOTIFY")
@@ -5168,6 +5205,26 @@ def main() -> None:
         help="Read-only compression review queue from last saved outputs/external_compression/external_compression_review_queue.json.",
     )
     parser.add_argument(
+        "--compression-executor-plan",
+        action="store_true",
+        help="Build operator-reviewed compression executor plan. Dry-run only.",
+    )
+    parser.add_argument(
+        "--compression-executor-dry-run",
+        action="store_true",
+        help="Preview duplicate note archive moves. No vault mutation.",
+    )
+    parser.add_argument(
+        "--compression-executor-apply",
+        action="store_true",
+        help="Apply compression moves only with --operator-approved. No deletion.",
+    )
+    parser.add_argument(
+        "--operator-approved",
+        action="store_true",
+        help="Required with --compression-executor-apply.",
+    )
+    parser.add_argument(
         "--external-ingestion-repeat-report",
         action="store_true",
         help="Read-only repeated ingestion report from last saved outputs/external_compression/external_repeated_ingestion_report.json.",
@@ -5508,6 +5565,9 @@ def main() -> None:
         args.external_dedup_status,
         args.external_duplicate_report,
         args.external_compression_review,
+        args.compression_executor_plan,
+        args.compression_executor_dry_run,
+        args.compression_executor_apply,
         args.external_ingestion_repeat_report,
         args.governance_notify,
         args.governance_status,
@@ -6145,6 +6205,15 @@ def main() -> None:
 
     if args.external_compression_review:
         cmd_external_compression_review()
+
+    if args.compression_executor_plan:
+        cmd_compression_executor_plan()
+
+    if args.compression_executor_dry_run:
+        cmd_compression_executor_dry_run()
+
+    if args.compression_executor_apply:
+        cmd_compression_executor_apply(operator_approved=args.operator_approved)
 
     if args.external_ingestion_repeat_report:
         cmd_external_ingestion_repeat_report()
