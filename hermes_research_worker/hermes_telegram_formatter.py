@@ -84,6 +84,9 @@ def _lines(*parts: str) -> str:
     return "\n".join(part.rstrip() for part in parts if part is not None).strip()
 
 
+_join = _lines  # alias used by Phase 59C+ format functions
+
+
 def ensure_utf8_stdout() -> None:
     try:
         if getattr(sys.stdout, "encoding", "").lower() != "utf-8":
@@ -759,6 +762,172 @@ def format_external_dedup_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_compression_card(result: dict[str, Any]) -> str:
+    """Governance-focused compression alert card (from compression_status.json)."""
+    state = result.get("compression_state", result.get("status", "UNKNOWN"))
+    if state in ("NOT_RUN", "ERROR", "UNKNOWN") and "compression_state" not in result:
+        return _join(
+            SEPARATOR,
+            "COMPRESSION ALERT",
+            SEPARATOR,
+            f"Status: {state}",
+            "Run --compression-status to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    scanned = result.get("total_notes_scanned", 0)
+    pairs = result.get("duplicate_pair_count", 0)
+    candidates = result.get("compression_candidate_count", 0)
+    ext_repeats = result.get("external_repeat_count", 0)
+    density = result.get("cluster_density_avg", 0.0)
+    safety = result.get("safety", {})
+    pairs_note = " (capped)" if pairs >= 200 else ""
+    ext_note = " (capped)" if ext_repeats >= 200 else ""
+    action = (
+        "Operator compression review required."
+        if state in ("CRITICAL", "HIGH")
+        else "Monitor — no action required."
+    )
+    return _join(
+        SEPARATOR,
+        f"COMPRESSION ALERT — {state}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"Notes scanned: {scanned}",
+        "",
+        f"Duplicate pairs: {pairs}{pairs_note}",
+        f"Candidates: {candidates}",
+        f"External repeats: {ext_repeats}{ext_note}",
+        f"Cluster density avg: {density:.4f}",
+        "",
+        f"Action: {action}",
+        f"Vault mutated: {'Yes' if safety.get('vault_mutated') else 'No'}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_external_queue_card(result: dict[str, Any]) -> str:
+    """Governance-focused external queue card (from external_dedup_status.json)."""
+    risk = result.get("risk_state", result.get("status", "UNKNOWN"))
+    if risk in ("NOT_RUN", "ERROR") and "risk_state" not in result:
+        return _join(
+            SEPARATOR,
+            "EXTERNAL QUEUE ALERT",
+            SEPARATOR,
+            f"Status: {risk}",
+            "Run --external-dedup-status to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    scanned = result.get("total_notes_scanned", 0)
+    clusters = result.get("cluster_count", 0)
+    dup_notes = result.get("dup_note_count", 0)
+    dup_ratio = result.get("dup_note_ratio", 0.0)
+    max_cluster = result.get("max_cluster_size", 0)
+    batches = result.get("repeated_ingestion_batch_count", 0)
+    url_dups = result.get("url_duplicate_count", 0)
+    near_dups = result.get("near_duplicate_pair_count", 0)
+    action = (
+        "Operator queue compression required."
+        if risk in ("CRITICAL", "HIGH")
+        else "Monitor — no action required."
+    )
+    return _join(
+        SEPARATOR,
+        f"EXTERNAL QUEUE — {risk}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"Scanned: {scanned} notes · {clusters} clusters",
+        f"Dup notes: {dup_notes} ({dup_ratio:.1%})",
+        f"Largest cluster: {max_cluster} notes",
+        f"Repeated batches: {batches}",
+        f"URL dups: {url_dups} · Near-dups: {near_dups}",
+        "",
+        f"Action: {action}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_graph_health_card(result: dict[str, Any]) -> str:
+    """Governance-focused graph health card (from graph_repair_status.json)."""
+    health = result.get("graph_health", result.get("status", "UNKNOWN"))
+    if health in ("NOT_RUN", "ERROR") and "graph_health" not in result:
+        return _join(
+            SEPARATOR,
+            "GRAPH HEALTH ALERT",
+            SEPARATOR,
+            f"Status: {health}",
+            "Run --graph-repair-status to generate.",
+            "",
+            AUTHORITY_FOOTER,
+        )
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    orphans = result.get("orphan_count", 0)
+    orphan_ratio = result.get("orphan_ratio", 0.0)
+    clusters = result.get("orphan_cluster_count", 0)
+    chains = result.get("broken_entity_chain_count", result.get("broken_entity_chains", 0))
+    frontiers = result.get("isolated_frontier_count", result.get("isolated_frontiers", 0))
+    gaps = result.get("governance_gap_count", result.get("governance_gaps", 0))
+    bidir = result.get("bidirectional_density", 0.0)
+    action = (
+        "Operator graph repair required."
+        if health in ("CRITICAL", "HIGH_FRAGMENTATION")
+        else "Monitor — no action required."
+    )
+    return _join(
+        SEPARATOR,
+        f"GRAPH HEALTH — {health}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"Orphan ratio: {orphan_ratio:.3f} ({orphans} orphans)",
+        f"Orphan clusters: {clusters}",
+        f"Broken entity chains: {chains}",
+        f"Isolated frontiers: {frontiers}",
+        f"Governance gaps: {gaps}",
+        f"Bidir density: {bidir:.4f}",
+        "",
+        f"Action: {action}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
+def format_executable_reality_card(result: dict[str, Any]) -> str:
+    """Composite governance reality card (from compute_executable_reality() output)."""
+    overall = result.get("overall_state", "UNKNOWN")
+    ts = result.get("generated_at", "")[:19].replace("T", " ")
+    channel_count = result.get("channel_count", 0)
+    critical = result.get("critical_channels", [])
+    high = result.get("high_channels", [])
+    warning = result.get("warning_channels", [])
+    normal = result.get("normal_channels", [])
+    action_required = result.get("action_required", False)
+
+    def _ch_list(channels: list) -> str:
+        return ", ".join(channels) if channels else "-"
+
+    return _join(
+        SEPARATOR,
+        f"EXECUTABLE REALITY — {overall}",
+        SEPARATOR,
+        f"Generated: {ts}",
+        f"{channel_count} channels monitored",
+        "",
+        f"CRITICAL ({len(critical)}): {_ch_list(critical)}",
+        f"HIGH     ({len(high)}): {_ch_list(high)}",
+        f"WARNING  ({len(warning)}): {_ch_list(warning)}",
+        f"NORMAL   ({len(normal)}): {_ch_list(normal)}",
+        "",
+        f"Operator action required: {'YES' if action_required else 'NO'}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_cognition_compression_card(result: dict[str, Any]) -> str:
     """Format cognition compression + graph repair status as a Telegram card."""
     if result.get("status") == "NOT_RUN":
@@ -819,6 +988,131 @@ def format_cognition_compression_card(result: dict[str, Any]) -> str:
         "",
         AUTHORITY_FOOTER,
     )
+
+
+def format_ingestion_gate_card(result: dict[str, Any]) -> str:
+    """Format an ingestion gate decision or gate status as a Telegram card.
+
+    Accepts either a check_gate() result (has 'decision') or
+    a build_gate_status() result (has 'gate_health').
+    """
+    _sym = {
+        "BLOCK": "[BLOCK]", "COOLDOWN": "[COOLDOWN]",
+        "WARNING": "[WARNING]", "ALLOW": "[ALLOW]",
+    }
+    _state_sym = {
+        "CRITICAL": "[!!]", "HIGH": "[!]", "WARNING": "[~]",
+        "NORMAL": "[ok]", "UNKNOWN": "[?]",
+    }
+
+    if "decision" in result:
+        # Single gate check result
+        decision = result.get("decision", "UNKNOWN")
+        cluster_key = result.get("cluster_key", "?")
+        reason = result.get("reason", "")
+        cooldown_until = result.get("cooldown_until")
+        failed = result.get("failed_checks", [])
+        sym = _sym.get(decision, "[?]")
+        repeated = "Yes" if "repeated_frontier" in failed else "No"
+        eta = cooldown_until or "N/A"
+
+        parts: list[str] = [
+            SEPARATOR,
+            f"{sym} Ingestion {decision} — {cluster_key}",
+            SEPARATOR,
+            f"Reason: {reason}",
+            f"Failed checks: {', '.join(failed) or 'None'}",
+            f"Repeated frontier: {repeated}",
+        ]
+        if decision in ("BLOCK", "COOLDOWN"):
+            parts += [
+                f"Cooldown: {'Active' if decision == 'COOLDOWN' else 'Applied on BLOCK'}",
+                f"ETA: {eta}",
+            ]
+        parts += ["", AUTHORITY_FOOTER]
+        return _join(*parts)
+
+    else:
+        # Gate status summary
+        health = result.get("gate_health", "UNKNOWN")
+        total = result.get("total_cluster_keys", 0)
+        blocked = result.get("blocked_cluster_count", 0)
+        warning = result.get("warning_cluster_count", 0)
+        cooldowns = result.get("active_cooldown_count", 0)
+        sym = _state_sym.get(health, "[?]")
+        action = "Review blocked clusters before running ingestion." if blocked > 0 else "Gate clear."
+
+        return _join(
+            SEPARATOR,
+            f"{sym} INGESTION DEDUP GATE — {health}",
+            SEPARATOR,
+            f"Cluster keys tracked: {total}",
+            f"Block-threshold clusters: {blocked}",
+            f"Warning-threshold clusters: {warning}",
+            f"Active cooldowns: {cooldowns}",
+            "",
+            f"Action: {action}",
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+
+def format_operator_action_card(result: dict[str, Any]) -> str:
+    """Format operator action center result as a Telegram card.
+
+    Shows prioritized action queue with risk, action, priority, runbook, ETA.
+    """
+    overall = result.get("overall_state", "UNKNOWN")
+    total = result.get("total_actions", 0)
+    critical = result.get("critical_actions", 0)
+    high = result.get("high_actions", 0)
+    warning = result.get("warning_actions", 0)
+    action_queue = result.get("action_queue", [])
+    safety = result.get("safety", {})
+
+    _state_sym = {"CRITICAL": "[!!]", "HIGH": "[!]", "WARNING": "[~]", "NORMAL": "[ok]", "UNKNOWN": "[?]"}
+    _prio_sym = {"CRITICAL": "[!!]", "HIGH": "[!]", "WARNING": "[~]", "INFO": "[i]"}
+
+    header_sym = _state_sym.get(overall, "[?]")
+
+    parts: list[str] = [
+        SEPARATOR,
+        f"{header_sym} OPERATOR ACTION CENTER — {overall}",
+        SEPARATOR,
+        f"Actions pending: {total}  ({critical} critical  {high} high  {warning} warning)",
+        "",
+    ]
+
+    if not action_queue:
+        parts += ["No operator actions required.", ""]
+    else:
+        for item in action_queue[:8]:
+            prio = item.get("priority", "INFO")
+            sym = _prio_sym.get(prio, "[i]")
+            channel_name = item.get("channel_name", item.get("channel_id", "Unknown"))
+            state = item.get("state", "UNKNOWN")
+            action = item.get("action", "")
+            runbook = item.get("runbook", "")
+            eta = item.get("eta", "")
+
+            parts += [
+                f"{sym} {channel_name} — {state}",
+                f"  🧠 Risk: {channel_name} in {state} state",
+                f"  Action: {action}",
+                f"  Priority: {prio}",
+                f"  Runbook: {runbook}",
+                f"  ETA: {eta}",
+                "",
+            ]
+
+    parts += [
+        SEPARATOR,
+        f"Runtime: {'clean' if not safety.get('runtime_modified') else 'MODIFIED'}  |  "
+        f"Trading: {'clean' if not safety.get('trading_modified') else 'MODIFIED'}",
+        AUTHORITY_FOOTER,
+    ]
+
+    return _join(*parts)
 
 
 def write_telegram_preview(kind: str, message: str, *, preview_path: Path | None = None) -> dict[str, Any]:

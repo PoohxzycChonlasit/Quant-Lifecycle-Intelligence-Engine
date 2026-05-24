@@ -189,10 +189,32 @@ from decision_link_enrichment import (
 )
 from hermes_telegram_formatter import (
     format_cognition_compression_card,
+    format_compression_card,
     format_decision_memory_card,
     format_decision_graph_card,
+    format_executable_reality_card,
     format_external_dedup_card,
+    format_external_queue_card,
+    format_graph_health_card,
+    format_ingestion_gate_card,
     format_link_enrichment_card,
+    format_operator_action_card,
+)
+from hermes_governance_router import (
+    run_governance_check,
+    governance_status_check,
+    SUPPRESSED_KINDS,
+    compute_executable_reality,
+)
+from operator_action_center import (
+    run_operator_action_center,
+    operator_action_status_check,
+)
+from ingestion_dedup_gate import (
+    build_gate_status,
+    gate_status_check,
+    blocked_ingestions_check,
+    cooldown_status_check,
 )
 from cognition_compression_engine import (
     build_compression_status,
@@ -3601,6 +3623,177 @@ def cmd_external_ingestion_repeat_report() -> dict:
     return result
 
 
+def cmd_governance_notify() -> dict:
+    """Run governance check across all channels. Send priority notifications only."""
+    _section("GOVERNANCE-NOTIFY")
+    ensure_utf8_stdout()
+    result = run_governance_check()
+    reality = result.get("executable_reality", {})
+    print(f"  executable_reality       : {reality.get('overall_state', 'UNKNOWN')}")
+    print(f"  channels_checked         : {len(result.get('channel_results', []))}")
+    print(f"  notifications_to_send    : {result.get('notifications_to_send', 0)}")
+    print(f"  action_required          : {'Yes' if reality.get('action_required') else 'No'}")
+    print(f"  critical_channels        : {', '.join(reality.get('critical_channels', [])) or 'None'}")
+    print(f"  high_channels            : {', '.join(reality.get('high_channels', [])) or 'None'}")
+    print(f"  suppressed_kinds         : {len(SUPPRESSED_KINDS)}")
+    sent_count = 0
+    for ch in result.get("channel_results", []):
+        state = ch.get("current_state", "?")
+        reason = ch.get("reason", "?")
+        cid = ch.get("channel_id", "?")
+        should_send = ch.get("should_send", False)
+        print(f"  [{cid:20}] {state:8} {reason:35} send={'YES' if should_send else 'no'}")
+        if should_send and ch.get("message"):
+            message = ch["message"]
+            anti_spam = anti_spam_decision(f"governance-{cid}", message)
+            if anti_spam["should_send"]:
+                notification = send_telegram_notification(message)
+                sent_count += 1
+                print(f"  -> sent: {notification.get('status', '?')}")
+            else:
+                print(f"  -> anti-spam: {anti_spam['status']}")
+    print(f"  notifications_sent       : {sent_count}")
+    print("  runtime_modified         : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_governance_status() -> dict:
+    """Read-only governance status across all channels. No notifications sent."""
+    _section("GOVERNANCE-STATUS")
+    ensure_utf8_stdout()
+    result = governance_status_check()
+    print(f"  executable_reality       : {result.get('executable_reality_state', 'UNKNOWN')}")
+    print(f"  action_required          : {'Yes' if result.get('action_required') else 'No'}")
+    print(f"  critical_channels        : {', '.join(result.get('critical_channels', [])) or 'None'}")
+    print(f"  high_channels            : {', '.join(result.get('high_channels', [])) or 'None'}")
+    print("")
+    for cid, state in result.get("channel_states", {}).items():
+        print(f"  {cid:30} {state}")
+    print(f"  suppressed_kinds         : {len(result.get('suppressed_kinds', []))}")
+    print("  notification_sent        : No")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_operator_actions() -> dict:
+    """Compute operator actions from governance state. Send prioritized Telegram card."""
+    _section("OPERATOR-ACTIONS")
+    ensure_utf8_stdout()
+    result = run_operator_action_center()
+    print(f"  overall_state            : {result.get('overall_state', 'UNKNOWN')}")
+    print(f"  total_actions            : {result.get('total_actions', 0)}")
+    print(f"  critical_actions         : {result.get('critical_actions', 0)}")
+    print(f"  high_actions             : {result.get('high_actions', 0)}")
+    print(f"  warning_actions          : {result.get('warning_actions', 0)}")
+    print("")
+    for item in result.get("action_queue", []):
+        prio = item.get("priority", "INFO")
+        cname = item.get("channel_name", item.get("channel_id", ""))
+        action = item.get("action", "")
+        eta = item.get("eta", "")
+        print(f"  [{prio:8}] {cname:25} {action[:50]}")
+        print(f"             ETA: {eta}")
+    print("")
+    msg = format_operator_action_card(result)
+    decision = anti_spam_decision("operator-action-center", msg)
+    sent = "SENT" if decision.get("should_send") else "suppressed"
+    if decision.get("should_send"):
+        send_telegram_notification(msg)
+    print(f"  telegram                 : {sent}")
+    print("  runtime_modified         : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_operator_action_status() -> dict:
+    """Read-only operator action status from persisted outputs."""
+    _section("OPERATOR-ACTION-STATUS")
+    ensure_utf8_stdout()
+    result = operator_action_status_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --operator-actions to generate.")
+        return result
+    print(f"  generated_at             : {result.get('generated_at', '')[:19]}")
+    print(f"  total_actions            : {result.get('total_actions', 0)}")
+    print(f"  critical_actions         : {result.get('critical_actions', 0)}")
+    print(f"  high_actions             : {result.get('high_actions', 0)}")
+    print(f"  warning_actions          : {result.get('warning_actions', 0)}")
+    print(f"  escalation_required      : {'Yes' if result.get('escalation_required') else 'No'}")
+    print("  runtime_modified         : No")
+    return result
+
+
+def cmd_ingestion_gate_status() -> dict:
+    """Scan vault and build ingestion gate status. Writes 4 gate output files."""
+    _section("INGESTION-GATE-STATUS")
+    ensure_utf8_stdout()
+    result = build_gate_status()
+    print(f"  gate_health              : {result.get('gate_health', 'UNKNOWN')}")
+    print(f"  total_cluster_keys       : {result.get('total_cluster_keys', 0)}")
+    print(f"  blocked_cluster_count    : {result.get('blocked_cluster_count', 0)}")
+    print(f"  warning_cluster_count    : {result.get('warning_cluster_count', 0)}")
+    print(f"  active_cooldown_count    : {result.get('active_cooldown_count', 0)}")
+    top = result.get("top_repeated_clusters", [])[:5]
+    if top:
+        print("")
+        print("  Top repeated clusters:")
+        for k, count in top:
+            print(f"    [{count:3d}] {k[:60]}")
+    print("")
+    msg = format_ingestion_gate_card(result)
+    decision = anti_spam_decision("ingestion-gate", msg)
+    sent = "SENT" if decision.get("should_send") else "suppressed"
+    if decision.get("should_send"):
+        send_telegram_notification(msg)
+    print(f"  telegram                 : {sent}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_blocked_ingestions() -> dict:
+    """Show blocked ingestion log (read-only)."""
+    _section("BLOCKED-INGESTIONS")
+    ensure_utf8_stdout()
+    result = blocked_ingestions_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --ingestion-gate-status first.")
+        return result
+    print(f"  total_entries            : {result.get('total_entries', 0)}")
+    for entry in result.get("blocked", [])[-10:]:
+        ts = entry.get("timestamp", "")[:19]
+        cid = entry.get("cluster_key", "")[:40]
+        dec = entry.get("decision", "")
+        print(f"  [{ts}] {dec:8} {cid}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_cooldown_status() -> dict:
+    """Show active and expired cooldowns (read-only)."""
+    _section("COOLDOWN-STATUS")
+    ensure_utf8_stdout()
+    result = cooldown_status_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --ingestion-gate-status first.")
+        return result
+    print(f"  active_cooldowns         : {result.get('active_cooldown_count', 0)}")
+    print(f"  expired_cooldowns        : {result.get('expired_cooldown_count', 0)}")
+    for entry in result.get("active_cooldowns", []):
+        cid = entry.get("cluster_key", "")[:40]
+        hrs = entry.get("hours_remaining", 0)
+        until = entry.get("until_iso", "")[:19]
+        print(f"  ACTIVE  {cid:40} {hrs:.1f}h remaining (until {until})")
+    print("  vault_mutated            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -4805,6 +4998,66 @@ def main() -> None:
         help="Read-only repeated ingestion report from last saved outputs/external_compression/external_repeated_ingestion_report.json.",
     )
 
+    # Phase 59G — Telegram Governance Upgrade
+    parser.add_argument(
+        "--governance-notify",
+        action="store_true",
+        help=(
+            "Run governance check across all channels (Decision Memory, Ontology Pressure, "
+            "Compression, External Queue, Graph Health). Send priority notifications only "
+            "(CRITICAL/HIGH on state change; WARNING on entry; suppress discovery spam). "
+            "Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--governance-status",
+        action="store_true",
+        help=(
+            "Read-only governance status: check all channel states, compute executable reality, "
+            "report action-required channels. No notifications sent."
+        ),
+    )
+
+    # Phase 59H — Operator Action Center
+    parser.add_argument(
+        "--operator-actions",
+        action="store_true",
+        help=(
+            "Compute operator actions from current governance channel states. "
+            "Maps CRITICAL/HIGH/WARNING states to concrete runbook actions. "
+            "Sends prioritized Telegram card. Advisory only — no execution."
+        ),
+    )
+    parser.add_argument(
+        "--operator-action-status",
+        action="store_true",
+        help=(
+            "Read-only: display current operator action queue from persisted outputs. "
+            "Does not recompute. No notifications sent."
+        ),
+    )
+
+    # Phase 60B — Ingestion Dedup Gate
+    parser.add_argument(
+        "--ingestion-gate-status",
+        action="store_true",
+        help=(
+            "Scan vault and build ingestion dedup gate status. "
+            "Identifies would-block clusters, warning clusters, active cooldowns. "
+            "Writes gate outputs to outputs/ingestion_gate/. Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--blocked-ingestions",
+        action="store_true",
+        help="Read-only: show blocked ingestion log. No recompute. No notifications.",
+    )
+    parser.add_argument(
+        "--cooldown-status",
+        action="store_true",
+        help="Read-only: show active and expired ingestion cooldowns.",
+    )
+
     # Phase 58D — Decision Link Enrichment
     parser.add_argument(
         "--decision-link-enrich-status",
@@ -5026,6 +5279,13 @@ def main() -> None:
         args.external_duplicate_report,
         args.external_compression_review,
         args.external_ingestion_repeat_report,
+        args.governance_notify,
+        args.governance_status,
+        args.operator_actions,
+        args.operator_action_status,
+        args.ingestion_gate_status,
+        args.blocked_ingestions,
+        args.cooldown_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -5650,6 +5910,27 @@ def main() -> None:
 
     if args.external_ingestion_repeat_report:
         cmd_external_ingestion_repeat_report()
+
+    if args.governance_notify:
+        cmd_governance_notify()
+
+    if args.governance_status:
+        cmd_governance_status()
+
+    if args.operator_actions:
+        cmd_operator_actions()
+
+    if args.operator_action_status:
+        cmd_operator_action_status()
+
+    if args.ingestion_gate_status:
+        cmd_ingestion_gate_status()
+
+    if args.blocked_ingestions:
+        cmd_blocked_ingestions()
+
+    if args.cooldown_status:
+        cmd_cooldown_status()
 
 
 if __name__ == "__main__":
