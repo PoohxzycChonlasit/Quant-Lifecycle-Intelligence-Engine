@@ -1185,6 +1185,46 @@ def format_discovery_cooldown_card(result: dict[str, Any]) -> str:
         )
 
 
+def format_post_compression_graph_card(result: dict[str, Any]) -> str:
+    """Format post-compression graph repair status as a Telegram card."""
+    health = result.get("repair_health", result.get("status", "UNKNOWN"))
+    sym = {"NORMAL": "✅", "WARNING": "⚠️", "HIGH": "🔶", "CRITICAL": "🛑"}.get(health, "❓")
+    status = result.get("status", "READY")
+
+    if status == "NOT_RUN":
+        return _join(
+            f"🔧 POST-COMPRESSION GRAPH REPAIR",
+            SEPARATOR,
+            "Status: NOT_RUN",
+            "Run: --post-compression-graph-status",
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+    counts = result.get("classification_counts", {})
+    total = result.get("total_decision_notes", 0)
+    orphans = result.get("orphan_count", 0)
+    ratio = result.get("orphan_ratio", 0.0)
+    high = result.get("high_priority_repairs", 0)
+
+    return _join(
+        f"🔧 POST-COMPRESSION GRAPH — {sym} {health}",
+        SEPARATOR,
+        f"Decision notes: {total} | Orphans: {orphans} ({ratio:.1%})",
+        f"High-priority repairs: {high}",
+        "",
+        f"TRUE_ORPHAN: {counts.get('TRUE_ORPHAN', 0)}",
+        f"NEAR_MISS: {counts.get('NEAR_MISS', 0)}",
+        f"DRAFT_STUB: {counts.get('DRAFT_STUB', 0)}",
+        f"ARCHIVED: {counts.get('ARCHIVED_STATE', 0)}",
+        f"ACTIVE_ISOLATED: {counts.get('ACTIVE_ISOLATED', 0)}",
+        "",
+        "Advisory only · No vault mutations",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def write_telegram_preview(kind: str, message: str, *, preview_path: Path | None = None) -> dict[str, Any]:
     path = preview_path or TELEGRAM_OUTPUT_DIR / f"latest_{kind.replace('-', '_')}_preview.md"
     path.parent.mkdir(parents=True, exist_ok=True)

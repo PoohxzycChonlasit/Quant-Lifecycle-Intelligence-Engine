@@ -200,6 +200,7 @@ from hermes_telegram_formatter import (
     format_ingestion_gate_card,
     format_link_enrichment_card,
     format_operator_action_card,
+    format_post_compression_graph_card,
 )
 from hermes_governance_router import (
     run_governance_check,
@@ -223,6 +224,18 @@ from discovery_query_cooldown import (
     frontier_saturation_check,
     blocked_frontiers_check,
     cooldown_actions_check,
+)
+from post_compression_graph_repair import (
+    build_post_compression_status,
+    post_compression_status_check,
+    decision_orphan_report_check,
+    graph_repair_plan_check,
+)
+from decision_orphan_isolator import (
+    build_isolation_dry_run,
+    build_isolation_apply,
+    isolation_plan_check,
+    isolation_registry_check,
 )
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
@@ -4006,6 +4019,134 @@ def cmd_cooldown_actions() -> dict:
     return result
 
 
+def cmd_post_compression_graph_status() -> dict:
+    """Scan decision-memory graph for orphans after external compression. Advisory only."""
+    _section("POST-COMPRESSION-GRAPH-STATUS")
+    ensure_utf8_stdout()
+    result = build_post_compression_status()
+    print(f"  repair_health            : {result.get('repair_health', 'UNKNOWN')}")
+    print(f"  total_decision_notes     : {result.get('total_decision_notes', 0)}")
+    print(f"  orphan_count             : {result.get('orphan_count', 0)}")
+    print(f"  orphan_ratio             : {result.get('orphan_ratio', 0.0):.1%}")
+    print(f"  high_priority_repairs    : {result.get('high_priority_repairs', 0)}")
+    print(f"  medium_priority_repairs  : {result.get('medium_priority_repairs', 0)}")
+    print(f"  low_priority_repairs     : {result.get('low_priority_repairs', 0)}")
+    counts = result.get("classification_counts", {})
+    for cls, cnt in counts.items():
+        print(f"  {cls:24}: {cnt}")
+    card = format_post_compression_graph_card(result)
+    write_telegram_preview("post_compression_graph", card)
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_decision_orphan_report() -> dict:
+    """Read-only: classified orphan list from last post-compression scan."""
+    _section("DECISION-ORPHAN-REPORT")
+    ensure_utf8_stdout()
+    result = decision_orphan_report_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --post-compression-graph-status first.")
+        return result
+    print(f"  orphan_count             : {result.get('orphan_count', 0)}")
+    counts = result.get("classification_counts", {})
+    for cls, cnt in counts.items():
+        print(f"  {cls:24}: {cnt}")
+    for orphan in result.get("top_orphans", [])[:5]:
+        stem = (orphan.get("note_stem") or "")[:40]
+        cls = orphan.get("classification", "?")
+        proposed = len(orphan.get("proposed_links", []))
+        print(f"  [{cls:16}] {stem:40} proposals={proposed}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_graph_repair_plan() -> dict:
+    """Read-only: advisory repair plan from last post-compression scan."""
+    _section("GRAPH-REPAIR-PLAN")
+    ensure_utf8_stdout()
+    result = graph_repair_plan_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --post-compression-graph-status first.")
+        return result
+    print(f"  total_actions            : {result.get('total_actions', 0)}")
+    print(f"  high_priority            : {result.get('high_priority', 0)}")
+    print(f"  medium_priority          : {result.get('medium_priority', 0)}")
+    print(f"  low_priority             : {result.get('low_priority', 0)}")
+    for action in result.get("top_actions", [])[:10]:
+        prio = action.get("priority", "?")
+        stem = (action.get("note_stem") or "")[:36]
+        act = (action.get("action") or "")[:40]
+        print(f"  [{prio:6}] {stem:36} {act}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_decision_orphan_isolation_plan() -> dict:
+    """Build isolation plan from Phase 60I orphan report. Dry-run — no registry changes."""
+    _section("DECISION-ORPHAN-ISOLATION-PLAN")
+    ensure_utf8_stdout()
+    result = build_isolation_dry_run()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  total_orphans            : {result.get('total_orphans', 0)}")
+    print(f"  eligible_count           : {result.get('eligible_count', 0)}")
+    print(f"  protected_count          : {result.get('protected_count', 0)}")
+    for reason, cnt in result.get("reason_counts", {}).items():
+        print(f"  {reason:24}: {cnt}")
+    plan_path = result.get("plan_path", "")
+    if plan_path:
+        print(f"  plan_path                : {plan_path}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_decision_orphan_isolation_dry_run() -> dict:
+    """Read-only: show isolation plan summary from last dry-run."""
+    _section("DECISION-ORPHAN-ISOLATION-DRY-RUN")
+    ensure_utf8_stdout()
+    result = isolation_plan_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --decision-orphan-isolation-plan first.")
+        return result
+    print(f"  eligible_count           : {result.get('eligible_count', 0)}")
+    print(f"  protected_count          : {result.get('protected_count', 0)}")
+    for reason, cnt in result.get("reason_counts", {}).items():
+        print(f"  {reason:24}: {cnt}")
+    for entry in result.get("top_eligible", [])[:5]:
+        stem = (entry.get("note_stem") or "")[:40]
+        reason = entry.get("isolation_reason", "?")
+        print(f"  [ISOLATE] {stem:40} {reason}")
+    for entry in result.get("top_protected", [])[:3]:
+        stem = (entry.get("note_stem") or "")[:40]
+        print(f"  [PROTECT] {stem:40}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_decision_orphan_isolation_apply(operator_approved: bool = False) -> dict:
+    """Apply orphan isolation. Writes isolation registry. Requires --operator-approved."""
+    _section("DECISION-ORPHAN-ISOLATION-APPLY")
+    ensure_utf8_stdout()
+    if not operator_approved:
+        print("  status                   : DRY_RUN")
+        print("  message                  : Pass --operator-approved to apply isolation.")
+        print("  vault_mutated            : No")
+        return {"status": "DRY_RUN", "vault_mutated": False}
+    result = build_isolation_apply(operator_approved=True)
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  total_isolated_ever      : {result.get('total_isolated_ever', 0)}")
+    print(f"  newly_isolated           : {result.get('newly_isolated', 0)}")
+    print(f"  protected_count          : {result.get('protected_count', 0)}")
+    print("  vault_mutated            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -5316,7 +5457,52 @@ def main() -> None:
         help="Read-only: show recommended discovery cooldown actions.",
     )
 
-    # Phase 60D โ€” Bridge Pipeline Gate Integration
+    # Phase 60I — Post-Compression Graph Repair
+    parser.add_argument(
+        "--post-compression-graph-status",
+        action="store_true",
+        help=(
+            "Scan 57_DECISION_MEMORY for orphan notes after external compression. "
+            "Classifies orphans and generates advisory repair plan. "
+            "Writes 3 outputs to outputs/post_compression_graph_repair/. Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--decision-orphan-report",
+        action="store_true",
+        help="Read-only: show classified orphan list from last post-compression scan.",
+    )
+    parser.add_argument(
+        "--graph-repair-plan",
+        action="store_true",
+        help="Read-only: show advisory graph repair plan from last post-compression scan.",
+    )
+
+    # Phase 60J — Decision Orphan Isolation
+    parser.add_argument(
+        "--decision-orphan-isolation-plan",
+        action="store_true",
+        help=(
+            "Build isolation plan from Phase 60I orphan report. "
+            "Classifies ARCHIVED/test orphans as isolation candidates, protects real decisions. "
+            "Writes isolation_plan.json. Advisory only — no registry changes."
+        ),
+    )
+    parser.add_argument(
+        "--decision-orphan-isolation-dry-run",
+        action="store_true",
+        help="Read-only: show isolation plan summary from last dry-run.",
+    )
+    parser.add_argument(
+        "--decision-orphan-isolation-apply",
+        action="store_true",
+        help=(
+            "Apply orphan isolation — write isolated_decisions.json registry. "
+            "Requires --operator-approved. No file moves. No deletions. Append-only."
+        ),
+    )
+
+    # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
         action="store_true",
@@ -5584,6 +5770,12 @@ def main() -> None:
         args.bridge_gate_dry_run,
         args.historical_saturation_bootstrap,
         args.historical_saturation_status,
+        args.post_compression_graph_status,
+        args.decision_orphan_report,
+        args.graph_repair_plan,
+        args.decision_orphan_isolation_plan,
+        args.decision_orphan_isolation_dry_run,
+        args.decision_orphan_isolation_apply,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -6263,6 +6455,26 @@ def main() -> None:
 
     if args.historical_saturation_status:
         cmd_historical_saturation_status()
+
+    # Phase 60I — Post-Compression Graph Repair
+    if args.post_compression_graph_status:
+        cmd_post_compression_graph_status()
+
+    if args.decision_orphan_report:
+        cmd_decision_orphan_report()
+
+    if args.graph_repair_plan:
+        cmd_graph_repair_plan()
+
+    # Phase 60J — Decision Orphan Isolation
+    if args.decision_orphan_isolation_plan:
+        cmd_decision_orphan_isolation_plan()
+
+    if args.decision_orphan_isolation_dry_run:
+        cmd_decision_orphan_isolation_dry_run()
+
+    if args.decision_orphan_isolation_apply:
+        cmd_decision_orphan_isolation_apply(operator_approved=args.operator_approved)
 
 
 if __name__ == "__main__":
