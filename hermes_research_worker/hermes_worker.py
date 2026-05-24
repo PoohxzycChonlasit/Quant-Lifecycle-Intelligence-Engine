@@ -192,6 +192,7 @@ from hermes_telegram_formatter import (
     format_compression_card,
     format_decision_memory_card,
     format_decision_graph_card,
+    format_discovery_cooldown_card,
     format_executable_reality_card,
     format_external_dedup_card,
     format_external_queue_card,
@@ -215,6 +216,13 @@ from ingestion_dedup_gate import (
     gate_status_check,
     blocked_ingestions_check,
     cooldown_status_check,
+)
+from discovery_query_cooldown import (
+    build_cooldown_status as build_discovery_cooldown_status,
+    cooldown_frontiers_check,
+    frontier_saturation_check,
+    blocked_frontiers_check,
+    cooldown_actions_check,
 )
 from cognition_compression_engine import (
     build_compression_status,
@@ -3794,6 +3802,94 @@ def cmd_cooldown_status() -> dict:
     return result
 
 
+def cmd_cooldown_frontiers() -> dict:
+    """Scan vault + gate data and build discovery cooldown status. Writes 4 cooldown output files."""
+    _section("COOLDOWN-FRONTIERS")
+    ensure_utf8_stdout()
+    result = build_discovery_cooldown_status()
+    print(f"  gate_health              : {result.get('gate_health', 'UNKNOWN')}")
+    print(f"  total_frontiers          : {result.get('total_frontiers', 0)}")
+    print(f"  blocked_count            : {result.get('blocked_count', 0)}")
+    print(f"  cooldown_count           : {result.get('cooldown_count', 0)}")
+    print(f"  warning_count            : {result.get('warning_count', 0)}")
+    telegram_result = send_telegram_notification(
+        format_discovery_cooldown_card(result)
+    )
+    print(f"  telegram                 : {telegram_result.get('status', 'NOT_SENT')}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_frontier_saturation() -> dict:
+    """Read-only: show frontier saturation summary."""
+    _section("FRONTIER-SATURATION")
+    ensure_utf8_stdout()
+    result = frontier_saturation_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --cooldown-frontiers first.")
+        return result
+    print(f"  total_frontiers          : {result.get('total_frontiers', 0)}")
+    print(f"  saturated_count          : {result.get('saturated_count', 0)}")
+    print(f"  cooldown_count           : {result.get('cooldown_count', 0)}")
+    print(f"  warning_count            : {result.get('warning_count', 0)}")
+    print(f"  open_count               : {result.get('open_count', 0)}")
+    for entry in result.get("top_saturated", [])[:5]:
+        key = entry.get("key", "")[:40]
+        count = entry.get("total_submissions", 0)
+        print(f"  SATURATED {key:40} submissions={count}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_blocked_frontiers() -> dict:
+    """Read-only: show blocked and cooldown frontiers."""
+    _section("BLOCKED-FRONTIERS")
+    ensure_utf8_stdout()
+    result = blocked_frontiers_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --cooldown-frontiers first.")
+        return result
+    print(f"  total_blocked            : {result.get('total_blocked', 0)}")
+    print(f"  total_cooldown           : {result.get('total_cooldown', 0)}")
+    for entry in result.get("blocked", [])[:10]:
+        key = (entry.get("key") or "")[:40]
+        reason = (entry.get("reason") or "")[:50]
+        print(f"  BLOCKED  {key:40} {reason}")
+    for entry in result.get("cooldown", [])[:5]:
+        key = (entry.get("key") or "")[:40]
+        until = (entry.get("cooldown_until_iso") or "")[:19]
+        print(f"  COOLDOWN {key:40} until={until}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_cooldown_actions() -> dict:
+    """Read-only: show recommended cooldown actions."""
+    _section("COOLDOWN-ACTIONS")
+    ensure_utf8_stdout()
+    result = cooldown_actions_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --cooldown-frontiers first.")
+        return result
+    print(f"  total_actions            : {result.get('total_actions', 0)}")
+    print(f"  critical_count           : {result.get('critical_count', 0)}")
+    print(f"  high_count               : {result.get('high_count', 0)}")
+    print(f"  warning_count            : {result.get('warning_count', 0)}")
+    for action in result.get("actions", [])[:10]:
+        prio = action.get("priority", "?")
+        key = (action.get("frontier_key") or "")[:36]
+        act = (action.get("action") or "")[:50]
+        print(f"  [{prio:8}] {key:36} {act}")
+    print("  vault_mutated            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -5058,6 +5154,32 @@ def main() -> None:
         help="Read-only: show active and expired ingestion cooldowns.",
     )
 
+    # Phase 60C — Discovery Query Cooldown
+    parser.add_argument(
+        "--cooldown-frontiers",
+        action="store_true",
+        help=(
+            "Scan gate data and build discovery query cooldown status. "
+            "Bootstraps frontier escalation states from ingestion gate dedup report. "
+            "Writes 4 outputs to outputs/discovery_cooldown/. Advisory only — no vault mutation."
+        ),
+    )
+    parser.add_argument(
+        "--frontier-saturation",
+        action="store_true",
+        help="Read-only: show frontier saturation summary. No recompute. No notifications.",
+    )
+    parser.add_argument(
+        "--blocked-frontiers",
+        action="store_true",
+        help="Read-only: show blocked and cooldown frontiers.",
+    )
+    parser.add_argument(
+        "--cooldown-actions",
+        action="store_true",
+        help="Read-only: show recommended discovery cooldown actions.",
+    )
+
     # Phase 58D — Decision Link Enrichment
     parser.add_argument(
         "--decision-link-enrich-status",
@@ -5286,6 +5408,10 @@ def main() -> None:
         args.ingestion_gate_status,
         args.blocked_ingestions,
         args.cooldown_status,
+        args.cooldown_frontiers,
+        args.frontier_saturation,
+        args.blocked_frontiers,
+        args.cooldown_actions,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -5931,6 +6057,19 @@ def main() -> None:
 
     if args.cooldown_status:
         cmd_cooldown_status()
+
+    # Phase 60C — Discovery Query Cooldown
+    if args.cooldown_frontiers:
+        cmd_cooldown_frontiers()
+
+    if args.frontier_saturation:
+        cmd_frontier_saturation()
+
+    if args.blocked_frontiers:
+        cmd_blocked_frontiers()
+
+    if args.cooldown_actions:
+        cmd_cooldown_actions()
 
 
 if __name__ == "__main__":

@@ -1115,6 +1115,76 @@ def format_operator_action_card(result: dict[str, Any]) -> str:
     return _join(*parts)
 
 
+def format_discovery_cooldown_card(result: dict[str, Any]) -> str:
+    """Format discovery query cooldown result as a Telegram card.
+
+    Accepts either a check_discovery_query() result (has 'decision') or
+    a build_cooldown_status() result (has 'gate_health').
+    """
+    _sym = {
+        "BLOCKED": "[BLOCK]", "COOLDOWN": "[COOLDOWN]",
+        "WARNING": "[WARNING]", "OPEN": "[OPEN]",
+    }
+    _health_sym = {
+        "CRITICAL": "[!!]", "HIGH": "[!]", "WARNING": "[~]",
+        "NORMAL": "[ok]", "UNKNOWN": "[?]",
+    }
+
+    if "decision" in result:
+        decision = result.get("decision", "UNKNOWN")
+        frontier_key = result.get("frontier_key", "?")
+        failed = result.get("failed_checks", [])
+        reason = failed[0].get("reason", "") if failed else "No issues"
+        eta = result.get("eta") or "N/A"
+        sym = _sym.get(decision, "[?]")
+
+        parts: list[str] = [
+            SEPARATOR,
+            f"🛑 Frontier Cooldown — {frontier_key}",
+            SEPARATOR,
+            f"{sym} Decision: {decision}",
+            f"Frontier: {frontier_key}",
+            f"Reason: {reason}",
+        ]
+        if decision in ("BLOCKED", "COOLDOWN"):
+            parts += [
+                f"Cooldown: {'Active' if decision == 'COOLDOWN' else 'Applied on BLOCK'}",
+                f"ETA: {eta}",
+            ]
+        parts += [
+            f"Action: {result.get('recommended_action', '')}",
+            "",
+            AUTHORITY_FOOTER,
+        ]
+        return _join(*parts)
+
+    else:
+        health = result.get("gate_health", "UNKNOWN")
+        total = result.get("total_frontiers", 0)
+        blocked = result.get("blocked_count", 0)
+        cooldown = result.get("cooldown_count", 0)
+        warning = result.get("warning_count", 0)
+        sym = _health_sym.get(health, "[?]")
+        action = (
+            "Stop querying saturated frontiers before next discovery run."
+            if blocked > 0
+            else "Monitor — no action required."
+        )
+        return _join(
+            SEPARATOR,
+            f"{sym} DISCOVERY COOLDOWN — {health}",
+            SEPARATOR,
+            f"Frontiers tracked: {total}",
+            f"Blocked (saturated): {blocked}",
+            f"Cooldown active: {cooldown}",
+            f"Warning: {warning}",
+            "",
+            f"Action: {action}",
+            "",
+            AUTHORITY_FOOTER,
+        )
+
+
 def write_telegram_preview(kind: str, message: str, *, preview_path: Path | None = None) -> dict[str, Any]:
     path = preview_path or TELEGRAM_OUTPUT_DIR / f"latest_{kind.replace('-', '_')}_preview.md"
     path.parent.mkdir(parents=True, exist_ok=True)
