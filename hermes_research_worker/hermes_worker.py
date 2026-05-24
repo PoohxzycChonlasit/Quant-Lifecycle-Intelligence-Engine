@@ -237,6 +237,29 @@ from decision_orphan_isolator import (
     isolation_plan_check,
     isolation_registry_check,
 )
+from memory_debt_observatory import (
+    build_memory_debt_status as build_memory_debt_observatory_status,
+    memory_debt_status_check,
+    memory_hotspots_check,
+    memory_archive_plan_check,
+)
+from compression_archive_lifecycle import (
+    build_compression_archive_status,
+    compression_archive_status_check,
+    compression_archive_plan_check,
+    compression_archive_registry_check,
+)
+from secondary_memory_debt_reducer import (
+    build_secondary_memory_status,
+    secondary_memory_status_check,
+    secondary_memory_plan_check,
+    secondary_memory_registry_check,
+)
+from manual_memory_review_planner import (
+    build_manual_memory_review_status,
+    manual_review_status_check,
+    manual_review_plan_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4149,6 +4172,189 @@ def cmd_decision_orphan_isolation_apply(operator_approved: bool = False) -> dict
     return result
 
 
+def cmd_memory_debt_status() -> dict:
+    """Scan vault folders, classify debt tiers, write 3 advisory JSON outputs."""
+    _section("MEMORY-DEBT-STATUS")
+    ensure_utf8_stdout()
+    result = build_memory_debt_observatory_status()
+    print(f"  debt_health              : {result.get('debt_health', 'UNKNOWN')}")
+    print(f"  total_notes              : {result.get('total_notes', 0)}")
+    print(f"  total_folders            : {result.get('total_folders', 0)}")
+    print(f"  hot_folder_count         : {result.get('hot_folder_count', 0)}")
+    print(f"  warm_folder_count        : {result.get('warm_folder_count', 0)}")
+    print(f"  cold_folder_count        : {result.get('cold_folder_count', 0)}")
+    print(f"  top_5_share_pct          : {result.get('top_5_share_pct', 0.0):.1f}%")
+    print(f"  archive_candidate_count  : {result.get('archive_candidate_count', 0)}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_memory_hotspots() -> dict:
+    """Read-only: show top folders by note count from last debt scan."""
+    _section("MEMORY-HOTSPOTS")
+    ensure_utf8_stdout()
+    result = memory_hotspots_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --memory-debt-status first.")
+        return result
+    print(f"  total_notes              : {result.get('total_notes', 0)}")
+    print(f"  total_folders            : {result.get('total_folders', 0)}")
+    conc = result.get("concentration", {})
+    print(f"  top_5_share_pct          : {conc.get('top_5_share_pct', 0.0):.1f}%")
+    for entry in result.get("top_folders", []):
+        tier   = entry.get("tier", "?")
+        folder = (entry.get("folder") or "")[:40]
+        count  = entry.get("note_count", 0)
+        pct    = entry.get("debt_share_pct", 0.0)
+        print(f"  [{tier:6}] {folder:40} {count:4} notes  {pct:.1f}%")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_memory_archive_plan() -> dict:
+    """Read-only: advisory archive candidates from last debt scan."""
+    _section("MEMORY-ARCHIVE-PLAN")
+    ensure_utf8_stdout()
+    result = memory_archive_plan_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --memory-debt-status first.")
+        return result
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    for cand in result.get("top_candidates", []):
+        tier   = cand.get("tier", "?")
+        folder = (cand.get("folder") or "")[:38]
+        count  = cand.get("note_count", 0)
+        action = (cand.get("recommended_action") or "")[:28]
+        print(f"  [{tier:4}] {folder:38} {count:4} notes  {action}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_compression_archive_status() -> dict:
+    """Scan ARCHIVED_DUPLICATES, build plan + status. Dry-run by default."""
+    _section("COMPRESSION-ARCHIVE-STATUS")
+    ensure_utf8_stdout()
+    result = build_compression_archive_status()
+    print(f"  total_vault_notes        : {result.get('total_vault_notes', 0)}")
+    print(f"  total_archived           : {result.get('total_archived', 0)}")
+    print(f"  total_registered         : {result.get('total_registered', 0)}")
+    print(f"  pending_count            : {result.get('pending_count', 0)}")
+    print(f"  active_note_count        : {result.get('active_note_count', 0)}")
+    print(f"  health_before            : {result.get('health_before_registration', 'UNKNOWN')}")
+    print(f"  health_after             : {result.get('health_after_registration', 'UNKNOWN')}")
+    type_counts = result.get("archive_type_counts", {})
+    for atype, cnt in sorted(type_counts.items()):
+        print(f"  [{atype:20}]       : {cnt}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_compression_archive_plan() -> dict:
+    """Read-only: show last saved archive plan."""
+    _section("COMPRESSION-ARCHIVE-PLAN")
+    ensure_utf8_stdout()
+    result = compression_archive_plan_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --compression-archive-status first.")
+        return result
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    print(f"  already_registered       : {result.get('already_registered', 0)}")
+    print(f"  pending_count            : {result.get('pending_count', 0)}")
+    for entry in result.get("top_pending", []):
+        stem = (entry.get("stem") or "")[:50]
+        atype = (entry.get("archive_type") or "")[:22]
+        print(f"  [{atype:22}] {stem}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_compression_archive_apply(operator_approved: bool = False) -> dict:
+    """Apply archive registration (append-only). Requires --operator-approved."""
+    _section("COMPRESSION-ARCHIVE-APPLY")
+    ensure_utf8_stdout()
+    result = build_compression_archive_status(operator_approved=operator_approved)
+    print(f"  operator_approved        : {operator_approved}")
+    print(f"  total_vault_notes        : {result.get('total_vault_notes', 0)}")
+    print(f"  total_archived           : {result.get('total_archived', 0)}")
+    print(f"  total_registered         : {result.get('total_registered', 0)}")
+    print(f"  pending_count            : {result.get('pending_count', 0)}")
+    print(f"  active_note_count        : {result.get('active_note_count', 0)}")
+    print(f"  health_before            : {result.get('health_before_registration', 'UNKNOWN')}")
+    print(f"  health_after             : {result.get('health_after_registration', 'UNKNOWN')}")
+    print("  vault_mutated            : No")
+    if not operator_approved:
+        print("  [DRY_RUN] Pass --operator-approved to register.")
+    return result
+
+
+def cmd_secondary_memory_status() -> dict:
+    """Scan INGESTION_QUEUE artifacts, build plan + status. Dry-run by default."""
+    _section("SECONDARY-MEMORY-STATUS")
+    ensure_utf8_stdout()
+    result = build_secondary_memory_status()
+    print(f"  total_vault_notes        : {result.get('total_vault_notes', 0)}")
+    print(f"  total_61b_registered     : {result.get('total_61b_registered', 0)}")
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    print(f"  total_registered         : {result.get('total_registered', 0)}")
+    print(f"  pending_count            : {result.get('pending_count', 0)}")
+    print(f"  active_before_reduction  : {result.get('active_before_reduction', 0)}")
+    print(f"  active_after_reduction   : {result.get('active_after_reduction', 0)}")
+    print(f"  health_before            : {result.get('health_before', 'UNKNOWN')}")
+    print(f"  health_projected         : {result.get('health_projected', 'UNKNOWN')}")
+    type_counts = result.get("reduction_type_counts", {})
+    for rtype, cnt in sorted(type_counts.items()):
+        print(f"  [{rtype:24}]     : {cnt}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_secondary_memory_plan() -> dict:
+    """Read-only: show last saved secondary reduction plan."""
+    _section("SECONDARY-MEMORY-PLAN")
+    ensure_utf8_stdout()
+    result = secondary_memory_plan_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --secondary-memory-status first.")
+        return result
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    print(f"  already_registered       : {result.get('already_registered', 0)}")
+    print(f"  pending_count            : {result.get('pending_count', 0)}")
+    for entry in result.get("top_pending", []):
+        stem  = (entry.get("stem") or "")[:50]
+        rtype = (entry.get("reduction_type") or "")[:24]
+        print(f"  [{rtype:24}] {stem}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_secondary_memory_apply(operator_approved: bool = False) -> dict:
+    """Apply secondary reduction registration. Requires --operator-approved."""
+    _section("SECONDARY-MEMORY-APPLY")
+    ensure_utf8_stdout()
+    result = build_secondary_memory_status(operator_approved=operator_approved)
+    print(f"  operator_approved        : {operator_approved}")
+    print(f"  total_vault_notes        : {result.get('total_vault_notes', 0)}")
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    print(f"  total_registered         : {result.get('total_registered', 0)}")
+    print(f"  pending_count            : {result.get('pending_count', 0)}")
+    print(f"  active_before_reduction  : {result.get('active_before_reduction', 0)}")
+    print(f"  active_after_reduction   : {result.get('active_after_reduction', 0)}")
+    print(f"  health_before            : {result.get('health_before', 'UNKNOWN')}")
+    print(f"  health_projected         : {result.get('health_projected', 'UNKNOWN')}")
+    print("  vault_mutated            : No")
+    if not operator_approved:
+        print("  [DRY_RUN] Pass --operator-approved to register.")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -5504,6 +5710,73 @@ def main() -> None:
         ),
     )
 
+    # Phase 61A — Memory Debt Observatory
+    parser.add_argument(
+        "--memory-debt-status",
+        action="store_true",
+        help=(
+            "Scan vault folders by note count, classify HOT/WARM/COLD debt tiers, "
+            "and generate advisory archive candidates. "
+            "Writes 3 outputs to outputs/memory_debt_observatory/. Advisory only."
+        ),
+    )
+    parser.add_argument(
+        "--memory-hotspots",
+        action="store_true",
+        help="Read-only: show top folders by note count from last debt scan.",
+    )
+    parser.add_argument(
+        "--memory-archive-plan",
+        action="store_true",
+        help="Read-only: show advisory archive candidate list from last debt scan.",
+    )
+
+    # Phase 61B — Compression Archive Lifecycle
+    parser.add_argument(
+        "--compression-archive-status",
+        action="store_true",
+        help=(
+            "Scan ARCHIVED_DUPLICATES, classify artifacts, compute health projection. "
+            "Writes 3 outputs to outputs/compression_archive_lifecycle/. Dry-run by default."
+        ),
+    )
+    parser.add_argument(
+        "--compression-archive-plan",
+        action="store_true",
+        help="Read-only: show last saved archive plan from compression archive lifecycle.",
+    )
+    parser.add_argument(
+        "--compression-archive-apply",
+        action="store_true",
+        help=(
+            "Apply archive registration for ARCHIVED_DUPLICATES files. "
+            "Append-only registry. Requires --operator-approved."
+        ),
+    )
+
+    # Phase 61C — Secondary Memory Debt Reducer
+    parser.add_argument(
+        "--secondary-memory-status",
+        action="store_true",
+        help=(
+            "Scan INGESTION_QUEUE for machine-generated artifacts, build reduction plan. "
+            "Writes 3 outputs to outputs/secondary_memory_debt_reducer/. Dry-run by default."
+        ),
+    )
+    parser.add_argument(
+        "--secondary-memory-plan",
+        action="store_true",
+        help="Read-only: show last saved secondary reduction plan.",
+    )
+    parser.add_argument(
+        "--secondary-memory-apply",
+        action="store_true",
+        help=(
+            "Apply secondary reduction registration for INGESTION_QUEUE artifacts. "
+            "Append-only registry. Requires --operator-approved."
+        ),
+    )
+
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
@@ -5778,6 +6051,15 @@ def main() -> None:
         args.decision_orphan_isolation_plan,
         args.decision_orphan_isolation_dry_run,
         args.decision_orphan_isolation_apply,
+        args.memory_debt_status,
+        args.memory_hotspots,
+        args.memory_archive_plan,
+        args.compression_archive_status,
+        args.compression_archive_plan,
+        args.compression_archive_apply,
+        args.secondary_memory_status,
+        args.secondary_memory_plan,
+        args.secondary_memory_apply,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -6477,6 +6759,43 @@ def main() -> None:
 
     if args.decision_orphan_isolation_apply:
         cmd_decision_orphan_isolation_apply(operator_approved=args.operator_approved)
+
+    # Phase 61A — Memory Debt Observatory
+    if args.memory_debt_status:
+        cmd_memory_debt_status()
+
+    if args.memory_hotspots:
+        cmd_memory_hotspots()
+
+    if args.memory_archive_plan:
+        cmd_memory_archive_plan()
+
+    # Phase 61B — Compression Archive Lifecycle
+    if args.compression_archive_status:
+        cmd_compression_archive_status()
+
+    if args.compression_archive_plan:
+        cmd_compression_archive_plan()
+
+    if args.compression_archive_apply:
+        cmd_compression_archive_apply(operator_approved=args.operator_approved)
+
+    # Phase 61C — Secondary Memory Debt Reducer
+    if args.secondary_memory_status:
+        cmd_secondary_memory_status()
+
+    if args.secondary_memory_plan:
+        cmd_secondary_memory_plan()
+
+    if args.secondary_memory_apply:
+        cmd_secondary_memory_apply(operator_approved=args.operator_approved)
+
+    # Phase 61D — Manual Memory Review Planner
+    if args.manual_memory_review_status:
+        cmd_manual_memory_review_status()
+
+    if args.manual_memory_review_plan:
+        cmd_manual_memory_review_plan()
 
 
 if __name__ == "__main__":
