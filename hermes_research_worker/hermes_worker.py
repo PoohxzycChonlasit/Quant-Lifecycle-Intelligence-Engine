@@ -4355,6 +4355,57 @@ def cmd_secondary_memory_apply(operator_approved: bool = False) -> dict:
     return result
 
 
+def cmd_manual_memory_review_status() -> dict:
+    """Scan 04_REPLAY, 10_REPORTS, 20_SESSION_INTELLIGENCE and classify notes. Advisory only."""
+    _section("MANUAL-MEMORY-REVIEW-STATUS")
+    ensure_utf8_stdout()
+    result = build_manual_memory_review_status()
+    print(f"  total_vault_notes        : {result.get('total_vault_notes', 0)}")
+    print(f"  total_isolated           : {result.get('total_isolated', 0)}")
+    print(f"  active_now               : {result.get('active_now', 0)}")
+    print(f"  gap_to_600               : {result.get('gap_to_600', 0)}")
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    print(f"  safe_review_count        : {result.get('safe_review_count', 0)}")
+    print(f"  needs_operator_count     : {result.get('needs_operator_count', 0)}")
+    print(f"  protected_count          : {result.get('protected_count', 0)}")
+    print(f"  projected_safe_only      : {result.get('projected_if_safe_only', 0)}")
+    print(f"  projected_safe_plus_op   : {result.get('projected_if_safe_plus_needs', 0)}")
+    print(f"  projected_all_candidates : {result.get('projected_if_all_candidates', 0)}")
+    print("  vault_mutated            : No")
+    print("  [ADVISORY] Review-only. No notes isolated or moved.")
+    return result
+
+
+def cmd_manual_memory_review_plan() -> dict:
+    """Read-only: show last saved manual memory review plan."""
+    _section("MANUAL-MEMORY-REVIEW-PLAN")
+    ensure_utf8_stdout()
+    result = manual_review_plan_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --manual-memory-review-status first.")
+        return result
+    print(f"  total_candidates         : {result.get('total_candidates', 0)}")
+    print(f"  safe_review_count        : {result.get('safe_review_count', 0)}")
+    print(f"  needs_operator_count     : {result.get('needs_operator_count', 0)}")
+    print(f"  protected_count          : {result.get('protected_count', 0)}")
+    proj = result.get("projections", {})
+    print(f"  proj_safe_only           : {proj.get('safe_only', 'N/A')}")
+    print(f"  proj_safe_plus_op        : {proj.get('safe_plus_needs_operator', 'N/A')}")
+    print(f"  proj_all_candidates      : {proj.get('all_candidates', 'N/A')}")
+    safe_notes = result.get("safe_review_notes", [])
+    print(f"  --- SAFE_REVIEW notes ({len(safe_notes)}) ---")
+    for n in safe_notes:
+        print(f"    {n['stem']} [{n['folder']}]")
+    op_notes = result.get("needs_operator_notes", [])
+    print(f"  --- NEEDS_OPERATOR notes ({len(op_notes)}) ---")
+    for n in op_notes:
+        print(f"    {n['stem']} [{n['folder']}] — {n['reason']}")
+    print("  vault_mutated            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -5777,6 +5828,21 @@ def main() -> None:
         ),
     )
 
+    # Phase 61D — Manual Memory Review Planner
+    parser.add_argument(
+        "--manual-memory-review-status",
+        action="store_true",
+        help=(
+            "Scan 04_REPLAY, 10_REPORTS, 20_SESSION_INTELLIGENCE and classify notes as "
+            "SAFE_REVIEW / NEEDS_OPERATOR / PROTECTED. Advisory only — no mutation."
+        ),
+    )
+    parser.add_argument(
+        "--manual-memory-review-plan",
+        action="store_true",
+        help="Read-only: show last saved manual memory review plan.",
+    )
+
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
@@ -6060,6 +6126,8 @@ def main() -> None:
         args.secondary_memory_status,
         args.secondary_memory_plan,
         args.secondary_memory_apply,
+        args.manual_memory_review_status,
+        args.manual_memory_review_plan,
     ]):
         parser.print_help()
         sys.exit(0)
