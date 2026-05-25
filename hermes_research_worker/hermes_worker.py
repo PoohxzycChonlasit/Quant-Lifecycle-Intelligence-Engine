@@ -191,6 +191,7 @@ from hermes_telegram_formatter import (
     format_cognition_compression_card,
     format_compression_card,
     format_contradiction_dashboard_card,
+    format_contradiction_governance_card,
     format_contradiction_review_card,
     format_decision_memory_card,
     format_decision_graph_card,
@@ -287,6 +288,7 @@ from contradiction_resolution_notes import (
 from contradiction_dashboard import build_contradiction_dashboard
 from contradiction_governance_router import (
     build_contradiction_governance_status,
+    contradiction_governance_status_check,
     contradiction_governance_routing_check,
 )
 from bridge_pipeline_gate import bridge_gate_status
@@ -4803,6 +4805,48 @@ def cmd_contradiction_governance_routing() -> dict:
     return result
 
 
+def cmd_contradiction_governance_alert(notify_telegram: bool = False) -> dict:
+    """Show read-only contradiction governance alert card."""
+    _section("CONTRADICTION-GOVERNANCE-ALERT")
+    ensure_utf8_stdout()
+    result = contradiction_governance_status_check()
+    if result.get("status") == "NOT_RUN":
+        print("  status                   : NOT_RUN")
+        print("  Run --contradiction-governance-status first.")
+        return result
+    message = format_contradiction_governance_card(result)
+    result["alert_message"] = message
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  governance_pressure      : {result.get('governance_pressure', 'UNKNOWN')}")
+    print(f"  unresolved_count         : {result.get('unresolved_count', 0)}")
+    print(f"  resolved_count           : {result.get('resolved_count', 0)}")
+    print(f"  runtime_promotion_block  : {'Yes' if result.get('runtime_promotion_blocked') else 'No'}")
+    print(f"  truth_promotion_block    : {'Yes' if result.get('truth_promotion_blocked') else 'No'}")
+    blockers = result.get("truth_promotion_blockers") or result.get("runtime_promotion_blockers") or []
+    print(f"  blocker                  : {blockers[0] if blockers else 'NONE'}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    notification = None
+    if notify_telegram:
+        anti_spam = anti_spam_decision("contradiction-governance-alert", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "notification_sent": False, "status": anti_spam.get("status", "SUPPRESSED")}
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6343,6 +6387,11 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved contradiction governance routing decisions.",
     )
+    parser.add_argument(
+        "--contradiction-governance-alert",
+        action="store_true",
+        help="Read-only: show contradiction governance alert card. Use --notify-telegram to send.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6647,6 +6696,7 @@ def main() -> None:
         args.contradiction_dashboard,
         args.contradiction_governance_status,
         args.contradiction_governance_routing,
+        args.contradiction_governance_alert,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7472,6 +7522,9 @@ def main() -> None:
 
     if args.contradiction_governance_routing:
         cmd_contradiction_governance_routing()
+
+    if args.contradiction_governance_alert:
+        cmd_contradiction_governance_alert(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":

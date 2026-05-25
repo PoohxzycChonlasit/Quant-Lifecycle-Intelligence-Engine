@@ -571,6 +571,41 @@ def format_contradiction_dashboard_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_contradiction_governance_card(result: dict[str, Any]) -> str:
+    """Telegram/operator card for contradiction-informed governance routing."""
+    runtime_blockers = result.get("runtime_promotion_blockers", []) or []
+    truth_blockers = result.get("truth_promotion_blockers", []) or []
+    if truth_blockers:
+        blocker = str(truth_blockers[0])
+        blocker_type = "GOVERNANCE"
+    elif runtime_blockers:
+        blocker = str(runtime_blockers[0])
+        blocker_type = "EXECUTABILITY"
+    else:
+        blocker = "NONE"
+        blocker_type = "NONE"
+
+    runtime_blocked = "YES" if result.get("runtime_promotion_blocked") else "NO"
+    truth_blocked = "YES" if result.get("truth_promotion_blocked") else "NO"
+
+    return _lines(
+        f"Governance Pressure: {result.get('governance_pressure', 'UNKNOWN')}",
+        SEPARATOR,
+        f"Unresolved: {result.get('unresolved_count', 0)}",
+        f"Resolved: {result.get('resolved_count', 0)}",
+        f"Runtime Promotion Blocked: {runtime_blocked}",
+        f"Truth Promotion Blocked: {truth_blocked}",
+        f"Blocker: {blocker}",
+        f"Type: {blocker_type}",
+        "",
+        "Action:",
+        _short(result.get("operator_action") or "operator review required", 160),
+        "",
+        "Safety: Advisory only. No truth promotion. No auto-resolution. No runtime/replay/trading.",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_decision_memory_card(status: dict[str, Any]) -> str:
     """Human-readable Telegram card for Phase 58A/B decision memory operator summary."""
     state_counts = status.get("state_counts", {}) if isinstance(status.get("state_counts"), dict) else {}
