@@ -21,6 +21,11 @@ SUMMARY_FILE = "contradiction_summary.json"
 
 VALID_STATES = frozenset({"OPEN", "REVIEWING", "RESOLVED", "INVALIDATED", "ARCHIVED"})
 VALID_SEVERITIES = frozenset({"LOW", "MEDIUM", "HIGH", "CRITICAL"})
+TERMINAL_STATES = frozenset({"RESOLVED", "INVALIDATED", "ARCHIVED"})
+VALID_TRANSITIONS = {
+    "OPEN": frozenset({"REVIEWING"}),
+    "REVIEWING": TERMINAL_STATES,
+}
 
 CONTRADICTION_DOCS: dict[str, str] = {
     "CONTRADICTION_MEMORY_POLICY.md": """# Contradiction Memory Policy
@@ -62,11 +67,11 @@ Valid states: OPEN, REVIEWING, RESOLVED, INVALIDATED, ARCHIVED.
 
 
 def _now_iso() -> str:
-    return datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _safe_id() -> str:
-    return f"CM-{datetime.datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+    return f"CM-{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
 
 def _safety(vault_note_created: bool = False) -> dict[str, bool]:
@@ -90,6 +95,40 @@ def _write_json(path: Path, data: Any) -> None:
 def _load_json(path: Path) -> Any:
     if not path.exists():
         return {}
+
+
+def _replace_field_line(text: str, key: str, value: str) -> str:
+    lines = text.splitlines()
+    replaced = False
+    for idx, line in enumerate(lines):
+        if line.startswith(f"{key}: "):
+            lines[idx] = f"{key}: {value}"
+            replaced = True
+            break
+    if not replaced:
+        lines.insert(1, f"{key}: {value}")
+    return "\n".join(lines) + "\n"
+
+
+def _find_contradiction_note(contradiction_id: str, vault_dir: Path) -> Path:
+    root = vault_dir / CONTRADICTION_MEMORY_REL
+    if not root.exists():
+        raise FileNotFoundError(f"contradiction memory directory not found: {root}")
+    matches = sorted(root.rglob(f"{contradiction_id}.md"))
+    if not matches:
+        raise FileNotFoundError(f"contradiction_id not found: {contradiction_id}")
+    return matches[0]
+
+
+def _append_audit_trail(text: str, previous_state: str, new_state: str, reason: str) -> str:
+    audit = [
+        "",
+        "## Review Audit Trail",
+        f"- {_now_iso()} | {previous_state} -> {new_state} | reason: {reason or 'operator_started_review'} | no_truth_promotion: true | auto_resolution: false",
+    ]
+    if "## Review Audit Trail" in text:
+        return text.rstrip() + "\n" + audit[-1] + "\n"
+    return text.rstrip() + "\n" + "\n".join(audit) + "\n"
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
@@ -279,6 +318,74 @@ def create_contradiction(
     result["note_path"] = str(note_path)
     result["safety"] = _safety(vault_note_created=True)
     return result
+
+
+def transition_contradiction_state(
+    contradiction_id: str,
+    new_state: str,
+    reason: str = "",
+    vault_dir: Path | None = None,
+    output_dir: Path | None = None,
+    review_queue_output_dir: Path | None = None,
+    graph_output_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Move a contradiction through operator-reviewed states.
+
+    Explicit operator action only. No truth promotion and no automatic
+    resolution. Refreshes contradiction summary and review queue outputs.
+    """
+    vault = vault_dir or OBSIDIAN_VAULT
+    target_state = str(new_state).strip().upper()
+    if target_state not in VALID_STATES:
+        raise ValueError(f"new_state must be one of {sorted(VALID_STATES)}")
+    if target_state in TERMINAL_STATES and not str(reason).strip():
+        raise ValueError(f"reason is required when marking {target_state}")
+
+    note_path = _find_contradiction_note(contradiction_id, vault)
+    text = note_path.read_text(encoding="utf-8", errors="ignore")
+    record = _parse_record(note_path)
+    previous_state = str(record.get("state", note_path.parent.name)).upper()
+    allowed = VALID_TRANSITIONS.get(previous_state, frozenset())
+    if target_state not in allowed:
+        raise ValueError(f"invalid transition: {previous_state} -> {target_state}")
+
+    now = _now_iso()
+    updated = _replace_field_line(text, "state", target_state)
+    updated = _replace_field_line(updated, "updated_at", now)
+    if target_state in TERMINAL_STATES:
+        updated = _replace_field_line(updated, "operator_review_required", "false")
+    updated = _append_audit_trail(updated, previous_state, target_state, reason)
+
+    target_dir = vault / CONTRADICTION_MEMORY_REL / target_state
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target_path = target_dir / note_path.name
+    if target_path != note_path:
+        note_path.replace(target_path)
+    target_path.write_text(updated, encoding="utf-8")
+
+    status = build_contradiction_status(vault, output_dir)
+    queue_status: dict[str, Any] = {}
+    try:
+        from contradiction_review_queue import build_contradiction_review_queue
+        queue_status = build_contradiction_review_queue(
+            vault_dir=vault,
+            graph_output_dir=graph_output_dir,
+            output_dir=review_queue_output_dir,
+        )
+    except Exception as exc:  # pragma: no cover - defensive; transition already persisted.
+        queue_status = {"status": "REFRESH_FAILED", "error": str(exc)}
+
+    return {
+        "status": "UPDATED",
+        "contradiction_id": contradiction_id,
+        "previous_state": previous_state,
+        "new_state": target_state,
+        "reason": reason,
+        "note_path": str(target_path),
+        "contradiction_status": status,
+        "review_queue_status": queue_status,
+        "safety": _safety(),
+    }
 
 
 def contradiction_status_check(output_dir: Path | None = None) -> dict[str, Any]:

@@ -266,6 +266,7 @@ from contradiction_memory import (
     create_contradiction,
     contradiction_status_check,
     contradiction_summary_check,
+    transition_contradiction_state,
 )
 from contradiction_graph import (
     build_contradiction_graph,
@@ -4630,6 +4631,33 @@ def cmd_contradiction_review_alert(notify_telegram: bool = False) -> dict:
     return result
 
 
+def cmd_contradiction_transition(contradiction_id: str, new_state: str, reason: str = "") -> dict:
+    """Apply operator-reviewed contradiction state transition."""
+    _section(f"CONTRADICTION-MARK-{new_state}")
+    ensure_utf8_stdout()
+    result = transition_contradiction_state(
+        contradiction_id=contradiction_id,
+        new_state=new_state,
+        reason=reason or "",
+    )
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  previous_state           : {result.get('previous_state', '')}")
+    print(f"  new_state                : {result.get('new_state', '')}")
+    if reason:
+        print(f"  reason                   : {reason}")
+    queue = result.get("review_queue_status", {}) or {}
+    print(f"  review_queue_count       : {queue.get('queue_count', 0)}")
+    print("  audit_trail_updated      : Yes")
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6089,6 +6117,27 @@ def main() -> None:
     parser.add_argument("--source-b", help="Source for claim B.")
     parser.add_argument("--conflict-type", help="Conflict type, e.g. RESEARCH_CLAIM, DECISION, FRONTIER_HYPOTHESIS.")
     parser.add_argument("--severity", help="Contradiction severity: LOW, MEDIUM, HIGH, or CRITICAL.")
+    parser.add_argument("--contradiction-id", help="Contradiction record ID for review workflow commands.")
+    parser.add_argument(
+        "--contradiction-mark-reviewing",
+        action="store_true",
+        help="Move an OPEN contradiction to REVIEWING. Operator action only.",
+    )
+    parser.add_argument(
+        "--contradiction-mark-resolved",
+        action="store_true",
+        help="Move a REVIEWING contradiction to RESOLVED. Requires --reason.",
+    )
+    parser.add_argument(
+        "--contradiction-mark-invalidated",
+        action="store_true",
+        help="Move a REVIEWING contradiction to INVALIDATED. Requires --reason.",
+    )
+    parser.add_argument(
+        "--contradiction-mark-archived",
+        action="store_true",
+        help="Move a REVIEWING contradiction to ARCHIVED. Requires --reason.",
+    )
 
     # Phase 62C — Contradiction Graph Integration
     parser.add_argument(
@@ -6412,6 +6461,10 @@ def main() -> None:
         args.contradiction_status,
         args.contradiction_create,
         args.contradiction_summary,
+        args.contradiction_mark_reviewing,
+        args.contradiction_mark_resolved,
+        args.contradiction_mark_invalidated,
+        args.contradiction_mark_archived,
         args.contradiction_graph_status,
         args.contradiction_links,
         args.contradiction_summary_graph,
@@ -7184,6 +7237,27 @@ def main() -> None:
 
     if args.contradiction_summary:
         cmd_contradiction_summary()
+
+    # Phase 62F — Contradiction Review Decision Workflow
+    if args.contradiction_mark_reviewing:
+        if not args.contradiction_id:
+            parser.error("--contradiction-mark-reviewing requires --contradiction-id")
+        cmd_contradiction_transition(args.contradiction_id, "REVIEWING")
+
+    if args.contradiction_mark_resolved:
+        if not args.contradiction_id or not args.reason:
+            parser.error("--contradiction-mark-resolved requires --contradiction-id and --reason")
+        cmd_contradiction_transition(args.contradiction_id, "RESOLVED", reason=args.reason)
+
+    if args.contradiction_mark_invalidated:
+        if not args.contradiction_id or not args.reason:
+            parser.error("--contradiction-mark-invalidated requires --contradiction-id and --reason")
+        cmd_contradiction_transition(args.contradiction_id, "INVALIDATED", reason=args.reason)
+
+    if args.contradiction_mark_archived:
+        if not args.contradiction_id or not args.reason:
+            parser.error("--contradiction-mark-archived requires --contradiction-id and --reason")
+        cmd_contradiction_transition(args.contradiction_id, "ARCHIVED", reason=args.reason)
 
     # Phase 62C — Contradiction Graph Integration
     if args.contradiction_graph_status:
