@@ -190,6 +190,7 @@ from decision_link_enrichment import (
 from hermes_telegram_formatter import (
     format_cognition_compression_card,
     format_compression_card,
+    format_contradiction_dashboard_card,
     format_contradiction_review_card,
     format_decision_memory_card,
     format_decision_graph_card,
@@ -283,6 +284,7 @@ from contradiction_resolution_notes import (
     contradiction_resolution_status_check,
     contradiction_resolution_summary_check,
 )
+from contradiction_dashboard import build_contradiction_dashboard
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4707,6 +4709,50 @@ def cmd_contradiction_resolution_summary() -> dict:
     return result
 
 
+def cmd_contradiction_dashboard(notify_telegram: bool = False) -> dict:
+    """Build compact contradiction dashboard and optionally notify Telegram."""
+    _section("CONTRADICTION-DASHBOARD")
+    ensure_utf8_stdout()
+    result = build_contradiction_dashboard()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  total_contradictions     : {result.get('total_contradictions', 0)}")
+    print(f"  open                     : {result.get('open', 0)}")
+    print(f"  reviewing                : {result.get('reviewing', 0)}")
+    print(f"  resolved                 : {result.get('resolved', 0)}")
+    print(f"  invalidated              : {result.get('invalidated', 0)}")
+    print(f"  archived                 : {result.get('archived', 0)}")
+    print(f"  queue_count              : {result.get('queue_count', 0)}")
+    top = result.get("top_priority_open_contradiction", {}) or {}
+    print(f"  top_priority             : {top.get('contradiction_id', 'NONE')}")
+    print(f"  resolution_note_count    : {result.get('resolution_note_count', 0)}")
+    print(f"  frontier_links           : {result.get('frontier_links', 0)}")
+    print(f"  decision_links           : {result.get('decision_links', 0)}")
+    print(f"  evidence_links           : {result.get('evidence_links', 0)}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    message = format_contradiction_dashboard_card(result)
+    result["dashboard_message"] = message
+    notification = None
+    if notify_telegram:
+        anti_spam = anti_spam_decision("contradiction-dashboard", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "notification_sent": False, "status": anti_spam.get("status", "SUPPRESSED")}
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6232,6 +6278,11 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved contradiction resolution summary.",
     )
+    parser.add_argument(
+        "--contradiction-dashboard",
+        action="store_true",
+        help="Build compact contradiction dashboard summary. Use --notify-telegram to send.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6533,6 +6584,7 @@ def main() -> None:
         args.contradiction_review_alert,
         args.contradiction_resolution_status,
         args.contradiction_resolution_summary,
+        args.contradiction_dashboard,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7347,6 +7399,10 @@ def main() -> None:
 
     if args.contradiction_resolution_summary:
         cmd_contradiction_resolution_summary()
+
+    # Phase 62I - Contradiction Dashboard Summary
+    if args.contradiction_dashboard:
+        cmd_contradiction_dashboard(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":

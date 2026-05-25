@@ -534,6 +534,43 @@ def format_contradiction_review_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_contradiction_dashboard_card(result: dict[str, Any]) -> str:
+    """Compact Telegram card for contradiction dashboard status."""
+    states = result.get("state_counts", {}) if isinstance(result.get("state_counts"), dict) else {}
+    severities = result.get("severity_counts", {}) if isinstance(result.get("severity_counts"), dict) else {}
+    top = result.get("top_priority_open_contradiction", {})
+    top_id = top.get("contradiction_id", "NONE") if isinstance(top, dict) and top else "NONE"
+    severity_text = ", ".join(
+        f"{key}:{value}" for key, value in sorted(severities.items()) if int(value or 0) > 0
+    ) or "None"
+
+    return _lines(
+        "Contradiction Dashboard",
+        SEPARATOR,
+        f"Total: {result.get('total_contradictions', 0)}",
+        f"Open: {states.get('OPEN', result.get('open', 0))}",
+        f"Reviewing: {states.get('REVIEWING', result.get('reviewing', 0))}",
+        f"Resolved: {states.get('RESOLVED', result.get('resolved', 0))}",
+        f"Invalidated: {states.get('INVALIDATED', result.get('invalidated', 0))}",
+        f"Archived: {states.get('ARCHIVED', result.get('archived', 0))}",
+        f"Severity: {severity_text}",
+        "",
+        f"Queue: {result.get('queue_count', 0)}",
+        f"Top: {top_id}",
+        f"Resolution notes: {result.get('resolution_note_count', 0)}",
+        "",
+        f"Frontier links: {result.get('frontier_links', 0)}",
+        f"Decision links: {result.get('decision_links', 0)}",
+        f"Evidence links: {result.get('evidence_links', 0)}",
+        "",
+        "Operator action:",
+        _short(result.get("operator_action") or "Review contradictions manually.", 140),
+        "",
+        "Safety: Advisory only. No truth promotion. No auto-resolution. No runtime/replay/trading.",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_decision_memory_card(status: dict[str, Any]) -> str:
     """Human-readable Telegram card for Phase 58A/B decision memory operator summary."""
     state_counts = status.get("state_counts", {}) if isinstance(status.get("state_counts"), dict) else {}
