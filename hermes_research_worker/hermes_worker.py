@@ -300,6 +300,10 @@ from session_edge_evidence_collector_plan import (
     build_session_edge_collector_plan,
     session_edge_collector_status_check,
 )
+from session_edge_evidence_intake import (
+    build_session_edge_intake_schema,
+    session_edge_intake_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4931,6 +4935,42 @@ def cmd_session_edge_collector_status() -> dict:
     return result
 
 
+def cmd_session_edge_intake_schema() -> dict:
+    """Build SESSION_EDGE evidence intake schema without ingesting evidence."""
+    _section("SESSION-EDGE-INTAKE-SCHEMA")
+    result = build_session_edge_intake_schema()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  schema_mode              : {result.get('schema_mode', '')}")
+    print(f"  field_count              : {result.get('field_count', 0)}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  replay_executed          : No")
+    print("  runtime_read             : No")
+    print("  runtime_repo_mutated     : No")
+    print("  contradiction_resolved   : No")
+    print("  truth_promoted           : No")
+    return result
+
+
+def cmd_session_edge_intake_status() -> dict:
+    """Read last saved SESSION_EDGE intake schema status."""
+    _section("SESSION-EDGE-INTAKE-STATUS")
+    result = session_edge_intake_status_check()
+    if result.get("status") == "NOT_RUN":
+        print("  status                   : NOT_RUN")
+        print("  Run --session-edge-intake-schema first.")
+        return result
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  schema_mode              : {result.get('schema_mode', '')}")
+    print(f"  field_count              : {result.get('field_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  replay_executed          : No")
+    print("  runtime_read             : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6496,6 +6536,16 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved SESSION_EDGE evidence collector status.",
     )
+    parser.add_argument(
+        "--session-edge-intake-schema",
+        action="store_true",
+        help="Build SESSION_EDGE future evidence intake schema. Schema-only.",
+    )
+    parser.add_argument(
+        "--session-edge-intake-status",
+        action="store_true",
+        help="Read-only: show last saved SESSION_EDGE intake schema status.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6805,6 +6855,8 @@ def main() -> None:
         args.session_edge_review_status,
         args.session_edge_collector_plan,
         args.session_edge_collector_status,
+        args.session_edge_intake_schema,
+        args.session_edge_intake_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7647,6 +7699,13 @@ def main() -> None:
 
     if args.session_edge_collector_status:
         cmd_session_edge_collector_status()
+
+    # Phase 63H - Session Edge Evidence Intake Schema
+    if args.session_edge_intake_schema:
+        cmd_session_edge_intake_schema()
+
+    if args.session_edge_intake_status:
+        cmd_session_edge_intake_status()
 
 
 if __name__ == "__main__":
