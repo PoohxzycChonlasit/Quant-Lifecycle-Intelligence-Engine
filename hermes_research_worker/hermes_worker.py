@@ -266,6 +266,12 @@ from contradiction_memory import (
     contradiction_status_check,
     contradiction_summary_check,
 )
+from contradiction_graph import (
+    build_contradiction_graph,
+    contradiction_graph_status,
+    contradiction_links_check,
+    contradiction_summary_graph_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4472,6 +4478,70 @@ def cmd_contradiction_summary() -> dict:
     return result
 
 
+def cmd_contradiction_graph_status() -> dict:
+    """Build contradiction graph status outputs. Advisory only."""
+    _section("CONTRADICTION-GRAPH-STATUS")
+    ensure_utf8_stdout()
+    result = build_contradiction_graph()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_count      : {result.get('contradiction_count', 0)}")
+    print(f"  open_count               : {result.get('open_count', 0)}")
+    print(f"  total_link_count         : {result.get('total_link_count', 0)}")
+    print(f"  orphan_count             : {result.get('orphan_count', 0)}")
+    print(f"  decision_links           : {result.get('decision_link_count', 0)}")
+    print(f"  frontier_links           : {result.get('frontier_link_count', 0)}")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_contradiction_links() -> dict:
+    """Read-only contradiction graph link summary."""
+    _section("CONTRADICTION-LINKS")
+    ensure_utf8_stdout()
+    result = contradiction_links_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --contradiction-graph-status first.")
+        return result
+    print(f"  total_links              : {result.get('total_links', 0)}")
+    print(f"  decision_links           : {result.get('decision_link_count', 0)}")
+    print(f"  frontier_links           : {result.get('frontier_link_count', 0)}")
+    print(f"  quant_reasoning_links    : {result.get('quant_reasoning_link_count', 0)}")
+    print(f"  novel_synthesis_links    : {result.get('novel_synthesis_link_count', 0)}")
+    print(f"  evidence_doc_links       : {result.get('evidence_doc_link_count', 0)}")
+    print(f"  orphans                  : {len(result.get('orphans', []))}")
+    print("  vault_mutated            : No")
+    return result
+
+
+def cmd_contradiction_summary_graph() -> dict:
+    """Read-only contradiction graph summary."""
+    _section("CONTRADICTION-SUMMARY-GRAPH")
+    ensure_utf8_stdout()
+    result = contradiction_summary_graph_check()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --contradiction-graph-status first.")
+        return result
+    print(f"  contradiction_count      : {result.get('contradiction_count', 0)}")
+    print(f"  open_count               : {result.get('open_count', 0)}")
+    print(f"  total_link_count         : {result.get('total_link_count', 0)}")
+    print(f"  orphan_count             : {result.get('orphan_count', 0)}")
+    print(f"  decision_links           : {result.get('decision_link_count', 0)}")
+    print(f"  frontier_links           : {result.get('frontier_link_count', 0)}")
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -5932,6 +6002,23 @@ def main() -> None:
     parser.add_argument("--conflict-type", help="Conflict type, e.g. RESEARCH_CLAIM, DECISION, FRONTIER_HYPOTHESIS.")
     parser.add_argument("--severity", help="Contradiction severity: LOW, MEDIUM, HIGH, or CRITICAL.")
 
+    # Phase 62C — Contradiction Graph Integration
+    parser.add_argument(
+        "--contradiction-graph-status",
+        action="store_true",
+        help="Build contradiction graph outputs linking contradictions to decisions, frontiers, reasoning, synthesis, and evidence.",
+    )
+    parser.add_argument(
+        "--contradiction-links",
+        action="store_true",
+        help="Read-only: show last saved contradiction graph link counts and orphans.",
+    )
+    parser.add_argument(
+        "--contradiction-summary-graph",
+        action="store_true",
+        help="Read-only: show last saved contradiction graph summary.",
+    )
+
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
@@ -6220,6 +6307,9 @@ def main() -> None:
         args.contradiction_status,
         args.contradiction_create,
         args.contradiction_summary,
+        args.contradiction_graph_status,
+        args.contradiction_links,
+        args.contradiction_summary_graph,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -6986,6 +7076,16 @@ def main() -> None:
 
     if args.contradiction_summary:
         cmd_contradiction_summary()
+
+    # Phase 62C — Contradiction Graph Integration
+    if args.contradiction_graph_status:
+        cmd_contradiction_graph_status()
+
+    if args.contradiction_links:
+        cmd_contradiction_links()
+
+    if args.contradiction_summary_graph:
+        cmd_contradiction_summary_graph()
 
 
 if __name__ == "__main__":
