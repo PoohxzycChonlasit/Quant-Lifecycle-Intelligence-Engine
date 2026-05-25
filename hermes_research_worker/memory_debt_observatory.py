@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from active_note_registry import load_active_note_registry, split_active_notes
 from hermes_paths import HERMES, OBSIDIAN_VAULT
 
 MEMORY_DEBT_DIR = HERMES / "outputs" / "memory_debt_observatory"
@@ -80,15 +81,31 @@ def _load_json(path: Path) -> Any:
 # Core scan
 # ---------------------------------------------------------------------------
 
-def count_folder_notes(vault: Path) -> list[tuple[str, int]]:
-    """Return (folder_name, note_count) sorted descending by count."""
-    results: list[tuple[str, int]] = []
+def count_folder_note_metrics(vault: Path, output_dir: Path | None = None) -> list[dict[str, Any]]:
+    """Return per-folder raw/active note counts sorted by active count."""
+    registry = load_active_note_registry(output_dir)
+    results: list[dict[str, Any]] = []
     for folder in vault.iterdir():
         if not folder.is_dir() or folder.name.startswith("."):
             continue
-        count = sum(1 for _ in folder.rglob("*.md"))
-        results.append((folder.name, count))
-    results.sort(key=lambda x: x[1], reverse=True)
+        notes = list(folder.rglob("*.md"))
+        active, isolated = split_active_notes(notes, vault, registry)
+        results.append({
+            "folder": folder.name,
+            "note_count": len(active),
+            "active_note_count": len(active),
+            "isolated_note_count": len(isolated),
+            "raw_note_count": len(notes),
+        })
+    results.sort(key=lambda x: x["note_count"], reverse=True)
+    return results
+
+
+def count_folder_notes(vault: Path, output_dir: Path | None = None) -> list[tuple[str, int]]:
+    """Return (folder_name, active_note_count) sorted descending by count."""
+    results: list[tuple[str, int]] = []
+    for metric in count_folder_note_metrics(vault, output_dir):
+        results.append((metric["folder"], metric["note_count"]))
     return results
 
 
@@ -215,9 +232,18 @@ def build_memory_debt_status(
     out_dir.mkdir(parents=True, exist_ok=True)
     ts = _now_iso()
 
-    folder_counts = count_folder_notes(vault)
+    folder_metrics = count_folder_note_metrics(vault, out_dir)
+    folder_counts = [(m["folder"], m["note_count"]) for m in folder_metrics]
+    raw_note_count = sum(m["raw_note_count"] for m in folder_metrics)
+    isolated_note_count = sum(m["isolated_note_count"] for m in folder_metrics)
     total_notes   = sum(c for _, c in folder_counts)
     records       = build_folder_records(folder_counts, total_notes)
+    raw_by_folder = {m["folder"]: m for m in folder_metrics}
+    for record in records:
+        metric = raw_by_folder.get(record["folder"], {})
+        record["active_note_count"] = record["note_count"]
+        record["isolated_note_count"] = metric.get("isolated_note_count", 0)
+        record["raw_note_count"] = metric.get("raw_note_count", record["note_count"])
     concentration = compute_debt_concentration(records, total_notes)
     candidates    = identify_archive_candidates(records)
     debt_health   = assign_debt_health(total_notes)
@@ -231,6 +257,9 @@ def build_memory_debt_status(
         "generated_at": ts,
         "debt_health": debt_health,
         "total_notes": total_notes,
+        "raw_note_count": raw_note_count,
+        "active_note_count": total_notes,
+        "isolated_note_count": isolated_note_count,
         "total_folders": len(records),
         "hot_folder_count": len(hot_folders),
         "warm_folder_count": len(warm_folders),
@@ -250,6 +279,9 @@ def build_memory_debt_status(
     hotspots: dict[str, Any] = {
         "generated_at": ts,
         "total_notes": total_notes,
+        "raw_note_count": raw_note_count,
+        "active_note_count": total_notes,
+        "isolated_note_count": isolated_note_count,
         "total_folders": len(records),
         "concentration": concentration,
         "folders": records,
@@ -289,6 +321,9 @@ def memory_debt_status_check(output_dir: Path | None = None) -> dict[str, Any]:
         "status": "READY",
         "debt_health": data.get("debt_health", "UNKNOWN"),
         "total_notes": data.get("total_notes", 0),
+        "raw_note_count": data.get("raw_note_count", data.get("total_notes", 0)),
+        "active_note_count": data.get("active_note_count", data.get("total_notes", 0)),
+        "isolated_note_count": data.get("isolated_note_count", 0),
         "hot_folder_count": data.get("hot_folder_count", 0),
         "warm_folder_count": data.get("warm_folder_count", 0),
         "top_5_share_pct": data.get("top_5_share_pct", 0.0),
@@ -309,6 +344,9 @@ def memory_hotspots_check(output_dir: Path | None = None) -> dict[str, Any]:
     return {
         "status": "READY",
         "total_notes": data.get("total_notes", 0),
+        "raw_note_count": data.get("raw_note_count", data.get("total_notes", 0)),
+        "active_note_count": data.get("active_note_count", data.get("total_notes", 0)),
+        "isolated_note_count": data.get("isolated_note_count", 0),
         "total_folders": data.get("total_folders", 0),
         "top_folders": folders[:10],
         "concentration": data.get("concentration", {}),

@@ -30,6 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from active_note_registry import ActiveNoteRegistry, is_isolated_note, load_active_note_registry
 from hermes_paths import HERMES, OBSIDIAN_VAULT
 
 # ---------------------------------------------------------------------------
@@ -181,6 +182,8 @@ def _recommended_action(cluster_key: str, size: int, source_type: str) -> str:
 def find_topic_clusters(
     folder: Path,
     source_type: str,
+    vault: Path | None = None,
+    registry: ActiveNoteRegistry | None = None,
 ) -> list[dict[str, Any]]:
     """Group notes by cluster key (stem minus trailing hash).
 
@@ -190,6 +193,8 @@ def find_topic_clusters(
         return []
     groups: dict[str, list[str]] = defaultdict(list)
     for f in folder.glob("*.md"):
+        if vault is not None and registry is not None and is_isolated_note(f, vault, registry):
+            continue
         key = extract_cluster_key(f.stem)
         groups[key].append(f.stem)
     return sorted(
@@ -212,6 +217,8 @@ def find_topic_clusters(
 
 def find_url_duplicates(
     external_dir: Path,
+    vault: Path | None = None,
+    registry: ActiveNoteRegistry | None = None,
 ) -> list[dict[str, Any]]:
     """Find notes sharing the same URL across all source subfolders.
 
@@ -223,6 +230,8 @@ def find_url_duplicates(
         if not folder.exists():
             continue
         for f in folder.glob("*.md"):
+            if vault is not None and registry is not None and is_isolated_note(f, vault, registry):
+                continue
             try:
                 content = f.read_text(encoding="utf-8", errors="ignore")
             except OSError:
@@ -243,6 +252,8 @@ def find_near_duplicate_pairs(
     source_type: str,
     threshold: float = NEAR_DUP_THRESHOLD,
     max_pairs: int = MAX_NEAR_DUP_PAIRS,
+    vault: Path | None = None,
+    registry: ActiveNoteRegistry | None = None,
 ) -> list[dict[str, Any]]:
     """Find near-duplicate notes in a folder by Jaccard similarity on cluster keys.
 
@@ -254,6 +265,8 @@ def find_near_duplicate_pairs(
 
     notes: list[tuple[str, str, frozenset]] = []
     for f in folder.glob("*.md"):
+        if vault is not None and registry is not None and is_isolated_note(f, vault, registry):
+            continue
         if len(f.stem) <= 2:
             continue
         key = extract_cluster_key(f.stem)
@@ -295,32 +308,48 @@ def build_external_dedup_status(
     out_dir.mkdir(parents=True, exist_ok=True)
     vault = vault_dir or OBSIDIAN_VAULT
     external_dir = vault / "50_EXTERNAL_RESEARCH"
+    registry = load_active_note_registry(out_dir)
     ts = _now_iso()
 
     all_clusters: list[dict[str, Any]] = []
+    raw_clusters: list[dict[str, Any]] = []
     all_near_dup_pairs: list[dict[str, Any]] = []
+    raw_near_dup_pairs: list[dict[str, Any]] = []
     total_scanned = 0
+    raw_total_scanned = 0
 
     for folder_rel, source_type in SOURCE_SUBFOLDERS:
         folder = external_dir / folder_rel
         if not folder.exists():
             continue
-        total_scanned += sum(1 for _ in folder.glob("*.md"))
-        all_clusters.extend(find_topic_clusters(folder, source_type))
-        all_near_dup_pairs.extend(find_near_duplicate_pairs(folder, source_type))
+        notes = list(folder.glob("*.md"))
+        raw_total_scanned += len(notes)
+        total_scanned += sum(1 for f in notes if not is_isolated_note(f, vault, registry))
+        raw_clusters.extend(find_topic_clusters(folder, source_type))
+        raw_near_dup_pairs.extend(find_near_duplicate_pairs(folder, source_type))
+        all_clusters.extend(find_topic_clusters(folder, source_type, vault=vault, registry=registry))
+        all_near_dup_pairs.extend(find_near_duplicate_pairs(folder, source_type, vault=vault, registry=registry))
 
     # Sort and cap
     all_clusters = sorted(all_clusters, key=lambda x: x["size"], reverse=True)[:MAX_CLUSTERS_OUTPUT]
     all_near_dup_pairs = sorted(
         all_near_dup_pairs, key=lambda x: x["similarity"], reverse=True
     )[:MAX_NEAR_DUP_PAIRS]
+    raw_clusters = sorted(raw_clusters, key=lambda x: x["size"], reverse=True)[:MAX_CLUSTERS_OUTPUT]
+    raw_near_dup_pairs = sorted(
+        raw_near_dup_pairs, key=lambda x: x["similarity"], reverse=True
+    )[:MAX_NEAR_DUP_PAIRS]
 
     dup_note_count = sum(c["size"] for c in all_clusters)
+    raw_dup_note_count = sum(c["size"] for c in raw_clusters)
     max_cluster_size = all_clusters[0]["size"] if all_clusters else 0
     cluster_count = len(all_clusters)
+    raw_cluster_count = len(raw_clusters)
 
-    url_dups = find_url_duplicates(external_dir)
+    url_dups = find_url_duplicates(external_dir, vault=vault, registry=registry)
+    raw_url_dups = find_url_duplicates(external_dir)
     url_dup_note_count = sum(d["size"] for d in url_dups)
+    raw_url_dup_note_count = sum(d["size"] for d in raw_url_dups)
 
     min_batch = int(THRESHOLDS["repeated_batch_min_size"])
     repeated_batches = [c for c in all_clusters if c["size"] >= min_batch]
@@ -332,14 +361,24 @@ def build_external_dedup_status(
         "generated_at": ts,
         "risk_state": risk_state,
         "total_notes_scanned": total_scanned,
+        "raw_total_notes_scanned": raw_total_scanned,
+        "raw_note_count": raw_total_scanned,
+        "active_note_count": total_scanned,
+        "isolated_note_count": raw_total_scanned - total_scanned,
         "cluster_count": cluster_count,
+        "raw_cluster_count": raw_cluster_count,
         "dup_note_count": dup_note_count,
+        "raw_duplicate_count": raw_dup_note_count,
+        "raw_dup_note_count": raw_dup_note_count,
         "dup_note_ratio": round(dup_note_count / max(total_scanned, 1), 4),
         "max_cluster_size": max_cluster_size,
         "repeated_ingestion_batch_count": len(repeated_batches),
         "url_duplicate_count": len(url_dups),
         "url_dup_note_count": url_dup_note_count,
+        "raw_url_duplicate_count": len(raw_url_dups),
+        "raw_url_dup_note_count": raw_url_dup_note_count,
         "near_duplicate_pair_count": len(all_near_dup_pairs),
+        "raw_near_duplicate_pair_count": len(raw_near_dup_pairs),
         "safety": {
             "notes_deleted": False,
             "notes_merged": False,
@@ -355,8 +394,11 @@ def build_external_dedup_status(
     clusters_out: dict[str, Any] = {
         "generated_at": ts,
         "cluster_count": cluster_count,
+        "raw_cluster_count": raw_cluster_count,
         "clusters": all_clusters,
+        "raw_clusters": raw_clusters[:MAX_CLUSTERS_OUTPUT],
         "near_duplicate_pairs": all_near_dup_pairs,
+        "raw_near_duplicate_pairs": raw_near_dup_pairs,
         "advisory": (
             "Candidate duplicates. No automatic merging or deletion. "
             "Operator review required."
@@ -442,8 +484,13 @@ def external_dedup_status_check(output_dir: Path | None = None) -> dict[str, Any
             "risk_state": data.get("risk_state", "UNKNOWN"),
             "generated_at": data.get("generated_at", ""),
             "total_notes_scanned": data.get("total_notes_scanned", 0),
+            "raw_note_count": data.get("raw_note_count", data.get("total_notes_scanned", 0)),
+            "active_note_count": data.get("active_note_count", data.get("total_notes_scanned", 0)),
+            "isolated_note_count": data.get("isolated_note_count", 0),
             "cluster_count": data.get("cluster_count", 0),
+            "raw_cluster_count": data.get("raw_cluster_count", data.get("cluster_count", 0)),
             "dup_note_count": data.get("dup_note_count", 0),
+            "raw_duplicate_count": data.get("raw_duplicate_count", data.get("dup_note_count", 0)),
             "dup_note_ratio": data.get("dup_note_ratio", 0.0),
             "max_cluster_size": data.get("max_cluster_size", 0),
             "repeated_ingestion_batch_count": data.get(
@@ -466,6 +513,7 @@ def external_duplicate_report_check(output_dir: Path | None = None) -> dict[str,
         return {
             "status": "READY",
             "cluster_count": data.get("cluster_count", 0),
+            "raw_cluster_count": data.get("raw_cluster_count", data.get("cluster_count", 0)),
             "clusters": data.get("clusters", [])[:10],
             "generated_at": data.get("generated_at", ""),
         }

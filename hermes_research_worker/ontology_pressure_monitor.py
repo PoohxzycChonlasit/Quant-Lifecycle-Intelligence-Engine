@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from active_note_registry import load_active_note_registry, split_active_notes
 from hermes_paths import HERMES, OBSIDIAN_VAULT
 
 # ---------------------------------------------------------------------------
@@ -121,12 +122,32 @@ def max_pressure_state(*states: str) -> str:
 # Vault metric collection
 # ---------------------------------------------------------------------------
 
-def _total_vault_notes(vault: Path) -> int:
-    return sum(
-        len(list(d.rglob("*.md")))
+def _vault_note_counts(vault: Path, output_dir: Path | None = None) -> dict[str, int]:
+    registry = load_active_note_registry(output_dir)
+    notes = [
+        f
         for d in vault.iterdir()
         if d.is_dir() and not d.name.startswith(".")
-    )
+        for f in d.rglob("*.md")
+    ]
+    active, isolated = split_active_notes(notes, vault, registry)
+    return {
+        "raw_note_count": len(notes),
+        "active_note_count": len(active),
+        "isolated_note_count": len(isolated),
+    }
+
+
+def _total_vault_notes(vault: Path, output_dir: Path | None = None) -> int:
+    return _vault_note_counts(vault, output_dir)["active_note_count"]
+
+
+def _active_notes_in_folder(folder: Path, vault: Path, output_dir: Path | None = None) -> list[Path]:
+    if not folder.exists():
+        return []
+    registry = load_active_note_registry(output_dir)
+    active, _ = split_active_notes(folder.rglob("*.md"), vault, registry)
+    return active
 
 
 def _entity_names(entity_folder: Path) -> list[str]:
@@ -142,18 +163,14 @@ def _frontier_count(vault: Path) -> int:
     return len(list(folder.glob("FRONTIER_*.md")))
 
 
-def _external_queue_size(vault: Path) -> int:
+def _external_queue_size(vault: Path, output_dir: Path | None = None) -> int:
     folder = vault / EXTERNAL_QUEUE_FOLDER
-    if not folder.exists():
-        return 0
-    return len(list(folder.rglob("*.md")))
+    return len(_active_notes_in_folder(folder, vault, output_dir))
 
 
-def _decision_volume(vault: Path) -> int:
+def _decision_volume(vault: Path, output_dir: Path | None = None) -> int:
     dm = vault / DECISION_MEMORY_FOLDER
-    if not dm.exists():
-        return 0
-    return len(list(dm.rglob("DM-*.md")))
+    return len([f for f in _active_notes_in_folder(dm, vault, output_dir) if f.name.startswith("DM-")])
 
 
 def _contradiction_volume(vault: Path) -> int:
@@ -254,16 +271,18 @@ def _read_graph_metrics(
 def collect_vault_metrics(
     vault_dir: Path | None = None,
     graph_path: Path | None = None,
+    output_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Scan vault and return all tracked raw metrics."""
     vault = vault_dir or OBSIDIAN_VAULT
 
-    note_count = _total_vault_notes(vault)
+    note_counts = _vault_note_counts(vault, output_dir)
+    note_count = note_counts["active_note_count"]
     entity_names = _entity_names(vault / ENTITY_FOLDER)
     entity_count = len(entity_names)
     frontier_count = _frontier_count(vault)
-    ext_queue_size = _external_queue_size(vault)
-    decision_vol = _decision_volume(vault)
+    ext_queue_size = _external_queue_size(vault, output_dir)
+    decision_vol = _decision_volume(vault, output_dir)
     contra_vol = _contradiction_volume(vault)
     proposal_count = _proposal_count(vault)
     fp_count = _frontier_pressure_count(vault)
@@ -272,6 +291,9 @@ def collect_vault_metrics(
 
     return {
         "note_count": note_count,
+        "raw_note_count": note_counts["raw_note_count"],
+        "active_note_count": note_counts["active_note_count"],
+        "isolated_note_count": note_counts["isolated_note_count"],
         "entity_count": entity_count,
         "entity_names": entity_names,
         "frontier_count": frontier_count,
@@ -412,7 +434,7 @@ def build_ontology_pressure_status(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     ts = _now_iso()
-    metrics = collect_vault_metrics(vault_dir, graph_path)
+    metrics = collect_vault_metrics(vault_dir, graph_path, out_dir)
     breakdown = compute_pressure_breakdown(metrics)
 
     # Overall health = most severe pressure state
@@ -425,6 +447,9 @@ def build_ontology_pressure_status(
         "pressure_states": {k: v["state"] for k, v in breakdown.items()},
         "tracked_metrics": {
             "note_count": metrics["note_count"],
+            "raw_note_count": metrics["raw_note_count"],
+            "active_note_count": metrics["active_note_count"],
+            "isolated_note_count": metrics["isolated_note_count"],
             "entity_count": metrics["entity_count"],
             "frontier_count": metrics["frontier_count"],
             "queue_size": metrics["queue_size"],
@@ -469,6 +494,9 @@ def build_ontology_pressure_status(
         "generated_at": ts,
         "pressure_state": emd["state"],
         "note_count": metrics["note_count"],
+        "raw_note_count": metrics["raw_note_count"],
+        "active_note_count": metrics["active_note_count"],
+        "isolated_note_count": metrics["isolated_note_count"],
         "capacity_pct": emd["capacity_pct"],
         "external_queue_size": metrics["external_queue_size"],
         "external_queue_share_pct": breakdown["EXTERNAL_RESEARCH_PRESSURE"]["capacity_pct"],
@@ -498,6 +526,9 @@ def build_ontology_pressure_status(
         "generated_at": ts,
         "growth_pressure_label": growth_label,
         "note_count": metrics["note_count"],
+        "raw_note_count": metrics["raw_note_count"],
+        "active_note_count": metrics["active_note_count"],
+        "isolated_note_count": metrics["isolated_note_count"],
         "external_queue_size": metrics["external_queue_size"],
         "external_queue_pct": breakdown["EXTERNAL_RESEARCH_PRESSURE"]["capacity_pct"],
         "decision_volume": metrics["decision_volume"],
@@ -588,6 +619,9 @@ def memory_debt_check(output_dir: Path | None = None) -> dict[str, Any]:
             "status": "READY",
             "pressure_state": data.get("pressure_state", "UNKNOWN"),
             "note_count": data.get("note_count", 0),
+            "raw_note_count": data.get("raw_note_count", data.get("note_count", 0)),
+            "active_note_count": data.get("active_note_count", data.get("note_count", 0)),
+            "isolated_note_count": data.get("isolated_note_count", 0),
             "external_queue_size": data.get("external_queue_size", 0),
             "external_queue_share_pct": data.get("external_queue_share_pct", 0),
             "decision_volume": data.get("decision_volume", 0),
@@ -609,6 +643,9 @@ def growth_pressure_check(output_dir: Path | None = None) -> dict[str, Any]:
             "status": "READY",
             "growth_pressure_label": data.get("growth_pressure_label", "UNKNOWN"),
             "note_count": data.get("note_count", 0),
+            "raw_note_count": data.get("raw_note_count", data.get("note_count", 0)),
+            "active_note_count": data.get("active_note_count", data.get("note_count", 0)),
+            "isolated_note_count": data.get("isolated_note_count", 0),
             "external_queue_size": data.get("external_queue_size", 0),
             "external_queue_pct": data.get("external_queue_pct", 0),
             "decision_volume": data.get("decision_volume", 0),

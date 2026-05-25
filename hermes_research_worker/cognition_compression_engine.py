@@ -27,6 +27,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from active_note_registry import ActiveNoteRegistry, is_isolated_note, load_active_note_registry
 from hermes_paths import HERMES, OBSIDIAN_VAULT
 
 # ---------------------------------------------------------------------------
@@ -119,6 +120,8 @@ def find_duplicate_pairs(
     folder: Path,
     threshold: float = DUPLICATE_TITLE_THRESHOLD,
     max_pairs: int = MAX_DUPLICATE_PAIRS,
+    vault: Path | None = None,
+    registry: ActiveNoteRegistry | None = None,
 ) -> list[dict[str, Any]]:
     """Find near-duplicate notes within a folder by title Jaccard similarity.
 
@@ -132,6 +135,7 @@ def find_duplicate_pairs(
         (f.stem, tokenize_title(f.stem))
         for f in folder.rglob("*.md")
         if len(f.stem) > 2
+        and not (vault is not None and registry is not None and is_isolated_note(f, vault, registry))
     ]
 
     pairs: list[dict[str, Any]] = []
@@ -155,7 +159,11 @@ def find_duplicate_pairs(
     return sorted(pairs, key=lambda x: x["similarity"], reverse=True)[:max_pairs]
 
 
-def compute_folder_density(folder: Path) -> dict[str, Any]:
+def compute_folder_density(
+    folder: Path,
+    vault: Path | None = None,
+    registry: ActiveNoteRegistry | None = None,
+) -> dict[str, Any]:
     """Compute cluster density stats for a folder."""
     if not folder.exists():
         return {
@@ -166,18 +174,25 @@ def compute_folder_density(folder: Path) -> dict[str, Any]:
             "density_ratio": 0.0,
         }
 
-    notes = list(folder.rglob("*.md"))
+    raw_notes = list(folder.rglob("*.md"))
+    if vault is not None and registry is not None:
+        notes = [f for f in raw_notes if not is_isolated_note(f, vault, registry)]
+    else:
+        notes = raw_notes
     note_count = len(notes)
     if note_count < 2:
         return {
             "folder": folder.name,
             "exists": True,
             "note_count": note_count,
+            "raw_note_count": len(raw_notes),
+            "active_note_count": note_count,
+            "isolated_note_count": len(raw_notes) - note_count,
             "duplicate_pairs": 0,
             "density_ratio": 0.0,
         }
 
-    pairs = find_duplicate_pairs(folder, threshold=DUPLICATE_TITLE_THRESHOLD)
+    pairs = find_duplicate_pairs(folder, threshold=DUPLICATE_TITLE_THRESHOLD, vault=vault, registry=registry)
     max_possible = note_count * (note_count - 1) / 2
     density_ratio = round(len(pairs) / max_possible, 4) if max_possible > 0 else 0.0
 
@@ -185,6 +200,9 @@ def compute_folder_density(folder: Path) -> dict[str, Any]:
         "folder": folder.name,
         "exists": True,
         "note_count": note_count,
+        "raw_note_count": len(raw_notes),
+        "active_note_count": note_count,
+        "isolated_note_count": len(raw_notes) - note_count,
         "duplicate_pairs": len(pairs),
         "density_ratio": density_ratio,
     }
@@ -202,23 +220,32 @@ def build_compression_status(
     out_dir = output_dir or COMPRESSION_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     vault = vault_dir or OBSIDIAN_VAULT
+    registry = load_active_note_registry(out_dir)
     ts = _now_iso()
 
     all_pairs: list[dict[str, Any]] = []
+    raw_pairs: list[dict[str, Any]] = []
     candidate_stems: set[str] = set()
+    raw_candidate_stems: set[str] = set()
     folder_densities: list[dict[str, Any]] = []
     external_repeat_count = 0
 
     for folder_rel, layer in SCAN_FOLDERS.items():
         folder = vault / folder_rel
-        pairs = find_duplicate_pairs(folder)
+        raw_folder_pairs = find_duplicate_pairs(folder)
+        raw_pairs.extend(raw_folder_pairs)
+        for p in raw_folder_pairs:
+            raw_candidate_stems.add(p["note_a"])
+            raw_candidate_stems.add(p["note_b"])
+
+        pairs = find_duplicate_pairs(folder, vault=vault, registry=registry)
         for p in pairs:
             all_pairs.append(p)
             candidate_stems.add(p["note_a"])
             candidate_stems.add(p["note_b"])
         if layer == "external":
             external_repeat_count += len(pairs)
-        density = compute_folder_density(folder)
+        density = compute_folder_density(folder, vault=vault, registry=registry)
         folder_densities.append(density)
 
     # Deduplicate across folders (same pair from different scans)
@@ -232,12 +259,21 @@ def build_compression_status(
     unique_pairs = sorted(unique_pairs, key=lambda x: x["similarity"], reverse=True)[
         :MAX_DUPLICATE_PAIRS
     ]
+    raw_seen: set[tuple] = set()
+    raw_unique_pairs: list[dict[str, Any]] = []
+    for p in raw_pairs:
+        key = (min(p["note_a"], p["note_b"]), max(p["note_a"], p["note_b"]))
+        if key not in raw_seen:
+            raw_seen.add(key)
+            raw_unique_pairs.append(p)
 
     compression_state = assign_compression_state(len(unique_pairs), len(candidate_stems))
     avg_density = round(
         sum(d["density_ratio"] for d in folder_densities) / max(len(folder_densities), 1), 4
     )
     total_scanned = sum(d["note_count"] for d in folder_densities)
+    raw_total_scanned = sum(d.get("raw_note_count", d["note_count"]) for d in folder_densities)
+    isolated_total = sum(d.get("isolated_note_count", 0) for d in folder_densities)
 
     candidates_list = [
         {"note_name": s, "reason": "near-duplicate title pair"}
@@ -249,8 +285,15 @@ def build_compression_status(
         "generated_at": ts,
         "compression_state": compression_state,
         "total_notes_scanned": total_scanned,
+        "raw_total_notes_scanned": raw_total_scanned,
+        "raw_note_count": raw_total_scanned,
+        "active_note_count": total_scanned,
+        "isolated_note_count": isolated_total,
         "duplicate_pair_count": len(unique_pairs),
+        "raw_duplicate_count": len(raw_unique_pairs),
+        "raw_duplicate_pair_count": len(raw_unique_pairs),
         "compression_candidate_count": len(candidate_stems),
+        "raw_compression_candidate_count": len(raw_candidate_stems),
         "external_repeat_count": external_repeat_count,
         "cluster_density_avg": avg_density,
         "safety": {
@@ -268,6 +311,7 @@ def build_compression_status(
     duplicate_report: dict[str, Any] = {
         "generated_at": ts,
         "pair_count": len(unique_pairs),
+        "raw_pair_count": len(raw_unique_pairs),
         "threshold": DUPLICATE_TITLE_THRESHOLD,
         "pairs": unique_pairs,
         "advisory": "Candidate duplicates. No automatic merging. Operator review required.",
@@ -323,7 +367,11 @@ def compression_status_check(output_dir: Path | None = None) -> dict[str, Any]:
             "compression_state": data.get("compression_state", "UNKNOWN"),
             "generated_at": data.get("generated_at", ""),
             "total_notes_scanned": data.get("total_notes_scanned", 0),
+            "raw_note_count": data.get("raw_note_count", data.get("total_notes_scanned", 0)),
+            "active_note_count": data.get("active_note_count", data.get("total_notes_scanned", 0)),
+            "isolated_note_count": data.get("isolated_note_count", 0),
             "duplicate_pair_count": data.get("duplicate_pair_count", 0),
+            "raw_duplicate_count": data.get("raw_duplicate_count", data.get("duplicate_pair_count", 0)),
             "compression_candidate_count": data.get("compression_candidate_count", 0),
             "external_repeat_count": data.get("external_repeat_count", 0),
             "cluster_density_avg": data.get("cluster_density_avg", 0.0),
@@ -343,6 +391,7 @@ def duplicate_report_check(output_dir: Path | None = None) -> dict[str, Any]:
         return {
             "status": "READY",
             "pair_count": data.get("pair_count", 0),
+            "raw_pair_count": data.get("raw_pair_count", data.get("pair_count", 0)),
             "pairs": data.get("pairs", [])[:10],
             "generated_at": data.get("generated_at", ""),
         }

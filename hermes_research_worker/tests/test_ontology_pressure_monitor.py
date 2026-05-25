@@ -711,5 +711,41 @@ class TestOutputStructure(unittest.TestCase):
             self.assertFalse(v, f"Safety flag {k} unexpectedly True")
 
 
+class TestRegistryAwareActiveMetrics(unittest.TestCase):
+    def test_active_note_count_drives_memory_debt_pressure(self):
+        from ontology_pressure_monitor import build_ontology_pressure_status
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            vault = tmp / "vault"
+            active = vault / "01_ACTIVE"
+            active.mkdir(parents=True)
+            for i in range(399):
+                (active / f"active_{i:03}.md").write_text("# active\n", encoding="utf-8")
+
+            archived = vault / "69_COMPRESSION_EXECUTOR" / "ARCHIVED_DUPLICATES" / "bridge_syntheses"
+            archived.mkdir(parents=True)
+            (archived / "ARCHIVED_DUP.md").write_text("# archived\n", encoding="utf-8")
+
+            dm = vault / "57_DECISION_MEMORY" / "ARCHIVED"
+            dm.mkdir(parents=True)
+            (dm / "DM-TEST-ISOLATED.md").write_text("# isolated\n", encoding="utf-8")
+
+            outputs = tmp / "outputs"
+            iso_dir = outputs / "decision_orphan_isolation"
+            iso_dir.mkdir(parents=True)
+            iso_dir.joinpath("isolated_decisions.json").write_text(json.dumps({
+                "DM-TEST-ISOLATED": {"operator_approved": True}
+            }), encoding="utf-8")
+
+            status = build_ontology_pressure_status(output_dir=outputs / "ontology_pressure", vault_dir=vault)
+            metrics = status["tracked_metrics"]
+            self.assertEqual(metrics["raw_note_count"], 401)
+            self.assertEqual(metrics["isolated_note_count"], 2)
+            self.assertEqual(metrics["active_note_count"], 399)
+            self.assertEqual(metrics["note_count"], 399)
+            self.assertEqual(status["pressure_states"]["ENTITY_MEMORY_DEBT"], "NORMAL")
+
+
 if __name__ == "__main__":
     unittest.main()

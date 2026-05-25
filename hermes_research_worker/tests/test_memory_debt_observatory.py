@@ -465,5 +465,40 @@ class TestReadOnlyChecks(unittest.TestCase):
         self.assertEqual(result["top_folders"][0]["folder"], "FOLDER_A")
 
 
+class TestRegistryAwareActiveMetrics(unittest.TestCase):
+    def test_registered_and_archived_paths_are_excluded_from_active_health(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            vault = tmp / "vault"
+            active = vault / "01_ACTIVE"
+            active.mkdir(parents=True)
+            for i in range(DEBT_WARN - 1):
+                (active / f"active_{i:03}.md").write_text("# active\n", encoding="utf-8")
+
+            archived = vault / "69_COMPRESSION_EXECUTOR" / "ARCHIVED_DUPLICATES" / "bridge_syntheses"
+            archived.mkdir(parents=True)
+            (archived / "ARCHIVED_DUP.md").write_text("# archived\n", encoding="utf-8")
+
+            secondary = vault / "50_EXTERNAL_RESEARCH" / "INGESTION_QUEUE" / "bridge_syntheses"
+            secondary.mkdir(parents=True)
+            (secondary / "BRIDGE-DISCOVERY-TEST-aabbccdd.md").write_text("# registered\n", encoding="utf-8")
+
+            outputs = tmp / "outputs"
+            reg_dir = outputs / "secondary_memory_debt_reducer"
+            reg_dir.mkdir(parents=True)
+            reg_dir.joinpath("secondary_reduction_registry.json").write_text(json.dumps({
+                "50_EXTERNAL_RESEARCH\\INGESTION_QUEUE\\bridge_syntheses\\BRIDGE-DISCOVERY-TEST-aabbccdd.md": {
+                    "source_path": "50_EXTERNAL_RESEARCH\\INGESTION_QUEUE\\bridge_syntheses\\BRIDGE-DISCOVERY-TEST-aabbccdd.md"
+                }
+            }), encoding="utf-8")
+
+            status = build_memory_debt_status(vault_dir=vault, output_dir=outputs / "memory_debt_observatory")
+            self.assertEqual(status["raw_note_count"], DEBT_WARN + 1)
+            self.assertEqual(status["isolated_note_count"], 2)
+            self.assertEqual(status["active_note_count"], DEBT_WARN - 1)
+            self.assertEqual(status["total_notes"], DEBT_WARN - 1)
+            self.assertEqual(status["debt_health"], "NORMAL")
+
+
 if __name__ == "__main__":
     unittest.main()

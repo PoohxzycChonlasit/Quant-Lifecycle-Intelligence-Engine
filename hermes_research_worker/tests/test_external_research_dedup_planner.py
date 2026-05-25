@@ -775,5 +775,39 @@ class TestConstants(unittest.TestCase):
             self.assertLess(THRESHOLDS[f"{dim}_high"], THRESHOLDS[f"{dim}_critical"])
 
 
+class TestRegistryAwareActiveMetrics(unittest.TestCase):
+    def test_registered_duplicate_cluster_is_raw_only_and_active_risk_normal(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            vault = tmp / "vault"
+            bridge = vault / "50_EXTERNAL_RESEARCH" / "INGESTION_QUEUE" / "bridge_syntheses"
+            bridge.mkdir(parents=True)
+            notes = [
+                "BRIDGE-DISCOVERY-FRONTIER_CONTINUITY_GAPS-aabbccdd.md",
+                "BRIDGE-DISCOVERY-FRONTIER_CONTINUITY_GAPS-11223344.md",
+                "BRIDGE-DISCOVERY-FRONTIER_CONTINUITY_GAPS-55667788.md",
+            ]
+            for name in notes:
+                (bridge / name).write_text("# duplicate\n", encoding="utf-8")
+
+            outputs = tmp / "outputs"
+            reg_dir = outputs / "secondary_memory_debt_reducer"
+            reg_dir.mkdir(parents=True)
+            reg_dir.joinpath("secondary_reduction_registry.json").write_text(json.dumps({
+                f"50_EXTERNAL_RESEARCH\\INGESTION_QUEUE\\bridge_syntheses\\{name}": {
+                    "source_path": f"50_EXTERNAL_RESEARCH\\INGESTION_QUEUE\\bridge_syntheses\\{name}"
+                }
+                for name in notes
+            }), encoding="utf-8")
+
+            status = build_external_dedup_status(output_dir=outputs / "external_compression", vault_dir=vault)
+            self.assertEqual(status["raw_note_count"], 3)
+            self.assertEqual(status["isolated_note_count"], 3)
+            self.assertEqual(status["active_note_count"], 0)
+            self.assertEqual(status["raw_duplicate_count"], 3)
+            self.assertEqual(status["dup_note_count"], 0)
+            self.assertEqual(status["risk_state"], "NORMAL")
+
+
 if __name__ == "__main__":
     unittest.main()

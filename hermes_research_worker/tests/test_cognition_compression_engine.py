@@ -501,5 +501,34 @@ class TestIdempotency(unittest.TestCase):
         self.assertEqual(r1["duplicate_pair_count"], r2["duplicate_pair_count"])
 
 
+class TestRegistryAwareActiveMetrics(unittest.TestCase):
+    def test_registered_duplicate_paths_preserve_raw_but_clear_active_compression(self):
+        from cognition_compression_engine import build_compression_status
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            vault = tmp / "vault"
+            folder = vault / "50_EXTERNAL_RESEARCH"
+            _write(folder / "INVENTORY_RISK_MODEL.md", "# one")
+            _write(folder / "INVENTORY_RISK_MODEL_V2.md", "# two")
+
+            outputs = tmp / "outputs"
+            reg_dir = outputs / "secondary_memory_debt_reducer"
+            reg_dir.mkdir(parents=True)
+            reg_dir.joinpath("secondary_reduction_registry.json").write_text(json.dumps({
+                "50_EXTERNAL_RESEARCH\\INVENTORY_RISK_MODEL_V2.md": {
+                    "source_path": "50_EXTERNAL_RESEARCH\\INVENTORY_RISK_MODEL_V2.md"
+                }
+            }), encoding="utf-8")
+
+            status = build_compression_status(outputs / "compression", vault)
+            self.assertEqual(status["raw_note_count"], 2)
+            self.assertEqual(status["isolated_note_count"], 1)
+            self.assertEqual(status["active_note_count"], 1)
+            self.assertEqual(status["raw_duplicate_count"], 1)
+            self.assertEqual(status["duplicate_pair_count"], 0)
+            self.assertEqual(status["compression_state"], "NORMAL")
+
+
 if __name__ == "__main__":
     unittest.main()

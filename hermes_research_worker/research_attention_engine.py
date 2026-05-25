@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from active_note_registry import load_active_note_registry, split_active_notes
 from hermes_paths import HERMES, OBSIDIAN_VAULT
 
 # ---------------------------------------------------------------------------
@@ -85,17 +86,29 @@ def _now_iso() -> str:
     return datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _folder_stats(folder: Path) -> dict[str, Any]:
+def _folder_stats(folder: Path, vault: Path | None = None, output_dir: Path | None = None) -> dict[str, Any]:
     """Compute file count and most-recent modification time for a folder."""
     if not folder.exists():
-        return {"exists": False, "note_count": 0, "newest_mtime": None}
+        return {"exists": False, "note_count": 0, "raw_note_count": 0, "active_note_count": 0, "isolated_note_count": 0, "newest_mtime": None}
 
-    notes = list(folder.rglob("*.md"))
+    raw_notes = list(folder.rglob("*.md"))
+    if vault is not None:
+        registry = load_active_note_registry(output_dir)
+        notes, isolated = split_active_notes(raw_notes, vault, registry)
+    else:
+        notes, isolated = raw_notes, []
     if not notes:
-        return {"exists": True, "note_count": 0, "newest_mtime": None}
+        return {"exists": True, "note_count": 0, "raw_note_count": len(raw_notes), "active_note_count": 0, "isolated_note_count": len(isolated), "newest_mtime": None}
 
     newest = max(f.stat().st_mtime for f in notes)
-    return {"exists": True, "note_count": len(notes), "newest_mtime": newest}
+    return {
+        "exists": True,
+        "note_count": len(notes),
+        "raw_note_count": len(raw_notes),
+        "active_note_count": len(notes),
+        "isolated_note_count": len(isolated),
+        "newest_mtime": newest,
+    }
 
 
 def _assign_tier(newest_mtime: float | None) -> str:
@@ -127,12 +140,12 @@ def _pressure_label(value: float, warn: float, critical: float) -> str:
 # Core functions
 # ---------------------------------------------------------------------------
 
-def _scan_vault(vault_dir: Path | None = None) -> dict[str, Any]:
+def _scan_vault(vault_dir: Path | None = None, output_dir: Path | None = None) -> dict[str, Any]:
     """Scan tracked vault folders and return per-folder stats."""
     vault = vault_dir or OBSIDIAN_VAULT
     folder_data: dict[str, Any] = {}
     for name, meta in TRACKED_FOLDERS.items():
-        stats = _folder_stats(vault / name)
+        stats = _folder_stats(vault / name, vault, output_dir)
         tier = _assign_tier(stats.get("newest_mtime"))
         folder_data[name] = {
             "folder": name,
@@ -140,6 +153,9 @@ def _scan_vault(vault_dir: Path | None = None) -> dict[str, Any]:
             "priority": meta["priority"],
             "exists": stats["exists"],
             "note_count": stats["note_count"],
+            "raw_note_count": stats["raw_note_count"],
+            "active_note_count": stats["active_note_count"],
+            "isolated_note_count": stats["isolated_note_count"],
             "newest_mtime": stats["newest_mtime"],
             "tier": tier,
         }
@@ -149,12 +165,21 @@ def _scan_vault(vault_dir: Path | None = None) -> dict[str, Any]:
 def _compute_pressure_metrics(
     folder_data: dict[str, Any],
     vault_dir: Path | None = None,
+    output_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Compute memory_pressure, frontier_pressure, stale_memory."""
     vault = vault_dir or OBSIDIAN_VAULT
 
     # Total vault note count
-    total_notes = sum(len(list(p.rglob("*.md"))) for p in vault.iterdir() if p.is_dir() and not p.name.startswith("."))
+    registry = load_active_note_registry(output_dir)
+    raw_notes = [
+        f
+        for p in vault.iterdir()
+        if p.is_dir() and not p.name.startswith(".")
+        for f in p.rglob("*.md")
+    ]
+    active_notes, isolated_notes = split_active_notes(raw_notes, vault, registry)
+    total_notes = len(active_notes)
     memory_pressure_pct = round(total_notes / max(THRESHOLDS["memory_pressure_critical"], 1) * 100, 1)
     memory_pressure_label = _pressure_label(
         total_notes,
@@ -197,6 +222,9 @@ def _compute_pressure_metrics(
 
     return {
         "total_notes": total_notes,
+        "raw_note_count": len(raw_notes),
+        "active_note_count": total_notes,
+        "isolated_note_count": len(isolated_notes),
         "memory_pressure_pct": memory_pressure_pct,
         "memory_pressure_label": memory_pressure_label,
         "frontier_count": frontier_count,
@@ -282,8 +310,8 @@ def build_attention_status(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     ts = _now_iso()
-    folder_data = _scan_vault(vault_dir)
-    pressure = _compute_pressure_metrics(folder_data, vault_dir)
+    folder_data = _scan_vault(vault_dir, out_dir)
+    pressure = _compute_pressure_metrics(folder_data, vault_dir, out_dir)
     operator = _compute_operator_load(vault_dir)
     budget = _compute_attention_budget(folder_data)
 
@@ -340,6 +368,9 @@ def build_attention_status(
     memory_pressure_out: dict[str, Any] = {
         "generated_at": ts,
         "total_notes": pressure["total_notes"],
+        "raw_note_count": pressure["raw_note_count"],
+        "active_note_count": pressure["active_note_count"],
+        "isolated_note_count": pressure["isolated_note_count"],
         "memory_pressure_pct": pressure["memory_pressure_pct"],
         "memory_pressure_label": pressure["memory_pressure_label"],
         "frontier_count": pressure["frontier_count"],
@@ -381,6 +412,9 @@ def attention_status_check(output_dir: Path | None = None) -> dict[str, Any]:
             "overall_health": data.get("overall_health", "UNKNOWN"),
             "generated_at": data.get("generated_at", ""),
             "memory_pressure_label": data.get("pressure", {}).get("memory_pressure_label", ""),
+            "raw_note_count": data.get("pressure", {}).get("raw_note_count", data.get("pressure", {}).get("total_notes", 0)),
+            "active_note_count": data.get("pressure", {}).get("active_note_count", data.get("pressure", {}).get("total_notes", 0)),
+            "isolated_note_count": data.get("pressure", {}).get("isolated_note_count", 0),
             "frontier_pressure_label": data.get("pressure", {}).get("frontier_pressure_label", ""),
             "stale_memory_label": data.get("pressure", {}).get("stale_memory_label", ""),
             "operator_load_label": data.get("operator", {}).get("operator_load_label", ""),
