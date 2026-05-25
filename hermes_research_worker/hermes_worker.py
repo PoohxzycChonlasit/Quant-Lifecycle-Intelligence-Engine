@@ -70,6 +70,7 @@ from hermes_telegram_formatter import (
     format_memory_decay_card,
     format_ontology_pressure_card,
     format_proposal_cards,
+    format_session_edge_dashboard_card,
     write_telegram_preview,
 )
 from research_attention_engine import (
@@ -304,6 +305,7 @@ from session_edge_evidence_intake import (
     build_session_edge_intake_schema,
     session_edge_intake_status_check,
 )
+from session_edge_dashboard import build_session_edge_dashboard
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4971,6 +4973,43 @@ def cmd_session_edge_intake_status() -> dict:
     return result
 
 
+def cmd_session_edge_dashboard(notify_telegram: bool = False) -> dict:
+    """Build SESSION_EDGE unified review dashboard."""
+    _section("SESSION-EDGE-DASHBOARD")
+    result = build_session_edge_dashboard()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  contradiction_state      : {result.get('contradiction_state', '')}")
+    print(f"  evidence_requirements    : {result.get('evidence_requirement_count', 0)}")
+    print(f"  collector_metrics        : {result.get('collector_metric_count', 0)}")
+    print(f"  intake_fields            : {result.get('intake_field_count', 0)}")
+    print(f"  resolution_allowed       : {'Yes' if result.get('resolution_allowed') else 'No'}")
+    print(f"  governance_pressure      : {result.get('governance_pressure', '')}")
+    print(f"  review_status            : {result.get('review_status', '')}")
+    print(f"  recommended_next_action  : {result.get('recommended_next_action', '')}")
+    message = format_session_edge_dashboard_card(result)
+    result["dashboard_message"] = message
+    notification = None
+    if notify_telegram:
+        anti_spam = anti_spam_decision("session-edge-dashboard", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "notification_sent": False, "status": anti_spam.get("status", "SUPPRESSED")}
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
+    print("  dashboard_only           : Yes")
+    print("  runtime_read             : No")
+    print("  replay_executed          : No")
+    print("  contradiction_resolved   : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6546,6 +6585,11 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved SESSION_EDGE intake schema status.",
     )
+    parser.add_argument(
+        "--session-edge-dashboard",
+        action="store_true",
+        help="Build unified SESSION_EDGE review dashboard. Use --notify-telegram to send.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6857,6 +6901,7 @@ def main() -> None:
         args.session_edge_collector_status,
         args.session_edge_intake_schema,
         args.session_edge_intake_status,
+        args.session_edge_dashboard,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7706,6 +7751,10 @@ def main() -> None:
 
     if args.session_edge_intake_status:
         cmd_session_edge_intake_status()
+
+    # Phase 63I - Session Edge Review Dashboard
+    if args.session_edge_dashboard:
+        cmd_session_edge_dashboard(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":

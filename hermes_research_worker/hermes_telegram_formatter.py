@@ -606,6 +606,28 @@ def format_contradiction_governance_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_session_edge_dashboard_card(result: dict[str, Any]) -> str:
+    """Compact Telegram card for SESSION_EDGE review dashboard."""
+    resolution = "YES" if result.get("resolution_allowed") else "NO"
+    return _lines(
+        "Session Edge Dashboard",
+        SEPARATOR,
+        f"State: {result.get('contradiction_state', 'UNKNOWN')}",
+        f"Review status: {result.get('review_status', 'UNKNOWN')}",
+        f"Evidence requirements: {result.get('evidence_requirement_count', 0)}",
+        f"Collector metrics: {result.get('collector_metric_count', 0)}",
+        f"Intake fields: {result.get('intake_field_count', 0)}",
+        f"Resolution allowed: {resolution}",
+        f"Governance pressure: {result.get('governance_pressure', 'UNKNOWN')}",
+        "",
+        "Next action:",
+        _short(result.get("recommended_next_action") or "collect_session_edge_evidence", 140),
+        "",
+        "Safety: Dashboard only. No truth promotion. No replay execution. No runtime/trading.",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_decision_memory_card(status: dict[str, Any]) -> str:
     """Human-readable Telegram card for Phase 58A/B decision memory operator summary."""
     state_counts = status.get("state_counts", {}) if isinstance(status.get("state_counts"), dict) else {}
