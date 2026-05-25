@@ -328,6 +328,7 @@ def transition_contradiction_state(
     output_dir: Path | None = None,
     review_queue_output_dir: Path | None = None,
     graph_output_dir: Path | None = None,
+    resolution_output_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Move a contradiction through operator-reviewed states.
 
@@ -335,6 +336,17 @@ def transition_contradiction_state(
     resolution. Refreshes contradiction summary and review queue outputs.
     """
     vault = vault_dir or OBSIDIAN_VAULT
+    derived_graph_output_dir = graph_output_dir
+    derived_review_queue_output_dir = review_queue_output_dir
+    derived_resolution_output_dir = resolution_output_dir
+    if output_dir is not None:
+        output_parent = Path(output_dir).parent
+        if derived_graph_output_dir is None:
+            derived_graph_output_dir = output_parent / "contradiction_graph"
+        if derived_review_queue_output_dir is None:
+            derived_review_queue_output_dir = output_parent / "contradiction_review_queue"
+        if derived_resolution_output_dir is None:
+            derived_resolution_output_dir = output_parent / "contradiction_resolution"
     target_state = str(new_state).strip().upper()
     if target_state not in VALID_STATES:
         raise ValueError(f"new_state must be one of {sorted(VALID_STATES)}")
@@ -369,11 +381,25 @@ def transition_contradiction_state(
         from contradiction_review_queue import build_contradiction_review_queue
         queue_status = build_contradiction_review_queue(
             vault_dir=vault,
-            graph_output_dir=graph_output_dir,
-            output_dir=review_queue_output_dir,
+            graph_output_dir=derived_graph_output_dir,
+            output_dir=derived_review_queue_output_dir,
         )
     except Exception as exc:  # pragma: no cover - defensive; transition already persisted.
         queue_status = {"status": "REFRESH_FAILED", "error": str(exc)}
+
+    resolution_note: dict[str, Any] | None = None
+    if target_state in TERMINAL_STATES:
+        from contradiction_resolution_notes import create_resolution_note
+        resolution_note = create_resolution_note(
+            contradiction_id=contradiction_id,
+            previous_state=previous_state,
+            new_state=target_state,
+            operator_reason=reason,
+            contradiction_note_path=str(target_path),
+            vault_dir=vault,
+            graph_output_dir=derived_graph_output_dir,
+            output_dir=derived_resolution_output_dir,
+        )
 
     return {
         "status": "UPDATED",
@@ -384,6 +410,7 @@ def transition_contradiction_state(
         "note_path": str(target_path),
         "contradiction_status": status,
         "review_queue_status": queue_status,
+        "resolution_note": resolution_note,
         "safety": _safety(),
     }
 

@@ -278,6 +278,11 @@ from contradiction_review_queue import (
     build_contradiction_review_queue,
     contradiction_review_status_check,
 )
+from contradiction_resolution_notes import (
+    build_contradiction_resolution_status,
+    contradiction_resolution_status_check,
+    contradiction_resolution_summary_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4648,6 +4653,10 @@ def cmd_contradiction_transition(contradiction_id: str, new_state: str, reason: 
         print(f"  reason                   : {reason}")
     queue = result.get("review_queue_status", {}) or {}
     print(f"  review_queue_count       : {queue.get('queue_count', 0)}")
+    resolution_note = result.get("resolution_note") or {}
+    if resolution_note:
+        print("  resolution_note_created  : Yes")
+        print(f"  resolution_note_path     : {resolution_note.get('note_path', '')}")
     print("  audit_trail_updated      : Yes")
     print("  advisory_only            : Yes")
     print("  truth_promoted           : No")
@@ -4655,6 +4664,46 @@ def cmd_contradiction_transition(contradiction_id: str, new_state: str, reason: 
     print("  runtime_modified         : No")
     print("  replay_modified          : No")
     print("  trading_modified         : No")
+    return result
+
+
+def cmd_contradiction_resolution_status() -> dict:
+    """Build governed contradiction resolution status outputs."""
+    _section("CONTRADICTION-RESOLUTION-STATUS")
+    result = build_contradiction_resolution_status()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  resolution_note_count    : {result.get('resolution_note_count', 0)}")
+    print(f"  lineage_link_count       : {result.get('lineage_link_count', 0)}")
+    print(f"  linked_decision_count    : {result.get('linked_decision_count', 0)}")
+    print(f"  linked_evidence_count    : {result.get('linked_evidence_count', 0)}")
+    print(f"  linked_frontier_count    : {result.get('linked_frontier_count', 0)}")
+    print("  operator_only            : Yes")
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_contradiction_resolution_summary() -> dict:
+    """Read last saved contradiction resolution summary."""
+    _section("CONTRADICTION-RESOLUTION-SUMMARY")
+    result = contradiction_resolution_summary_check()
+    if result.get("status") == "NOT_RUN":
+        print("  status                   : NOT_RUN")
+        print("  Run --contradiction-resolution-status first.")
+        return result
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  resolution_note_count    : {result.get('resolution_note_count', 0)}")
+    print(f"  lineage_link_count       : {result.get('lineage_link_count', 0)}")
+    print(f"  linked_decision_count    : {result.get('linked_decision_count', 0)}")
+    print(f"  linked_evidence_count    : {result.get('linked_evidence_count', 0)}")
+    print(f"  linked_frontier_count    : {result.get('linked_frontier_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
     return result
 
 
@@ -6173,6 +6222,17 @@ def main() -> None:
         help="Show top-priority OPEN contradiction alert. Use --notify-telegram to send.",
     )
 
+    parser.add_argument(
+        "--contradiction-resolution-status",
+        action="store_true",
+        help="Build governed contradiction resolution note status outputs.",
+    )
+    parser.add_argument(
+        "--contradiction-resolution-summary",
+        action="store_true",
+        help="Read-only: show last saved contradiction resolution summary.",
+    )
+
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
@@ -6471,6 +6531,8 @@ def main() -> None:
         args.contradiction_review_queue,
         args.contradiction_review_status,
         args.contradiction_review_alert,
+        args.contradiction_resolution_status,
+        args.contradiction_resolution_summary,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7278,6 +7340,13 @@ def main() -> None:
 
     if args.contradiction_review_alert:
         cmd_contradiction_review_alert(notify_telegram=args.notify_telegram)
+
+    # Phase 62G - Contradiction Resolution Decision Notes
+    if args.contradiction_resolution_status:
+        cmd_contradiction_resolution_status()
+
+    if args.contradiction_resolution_summary:
+        cmd_contradiction_resolution_summary()
 
 
 if __name__ == "__main__":
