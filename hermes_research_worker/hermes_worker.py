@@ -272,6 +272,10 @@ from contradiction_graph import (
     contradiction_links_check,
     contradiction_summary_graph_check,
 )
+from contradiction_review_queue import (
+    build_contradiction_review_queue,
+    contradiction_review_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4542,6 +4546,45 @@ def cmd_contradiction_summary_graph() -> dict:
     return result
 
 
+def cmd_contradiction_review_queue() -> dict:
+    """Build OPEN contradiction operator review queue."""
+    _section("CONTRADICTION-REVIEW-QUEUE")
+    ensure_utf8_stdout()
+    result = build_contradiction_review_queue()
+    top = result.get("top_priority_contradiction", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  queue_count              : {result.get('queue_count', 0)}")
+    print(f"  top_contradiction        : {top.get('contradiction_id', 'NONE')}")
+    print(f"  top_priority_score       : {top.get('priority_score', 0)}")
+    print(f"  priority_reasons         : {', '.join(top.get('priority_reasons', []))}")
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_contradiction_review_status() -> dict:
+    """Read-only contradiction review queue status."""
+    _section("CONTRADICTION-REVIEW-STATUS")
+    ensure_utf8_stdout()
+    result = contradiction_review_status_check()
+    top = result.get("top_priority_contradiction", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --contradiction-review-queue first.")
+        return result
+    print(f"  queue_count              : {result.get('queue_count', 0)}")
+    print(f"  top_contradiction        : {top.get('contradiction_id', 'NONE')}")
+    print(f"  priority_reasons         : {', '.join(top.get('priority_reasons', []))}")
+    print("  vault_mutated            : No")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6019,6 +6062,18 @@ def main() -> None:
         help="Read-only: show last saved contradiction graph summary.",
     )
 
+    # Phase 62D — Contradiction Operator Review Queue
+    parser.add_argument(
+        "--contradiction-review-queue",
+        action="store_true",
+        help="Prioritize OPEN contradictions for operator review. Advisory only.",
+    )
+    parser.add_argument(
+        "--contradiction-review-status",
+        action="store_true",
+        help="Read-only: show last saved contradiction review queue status.",
+    )
+
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
@@ -6310,6 +6365,8 @@ def main() -> None:
         args.contradiction_graph_status,
         args.contradiction_links,
         args.contradiction_summary_graph,
+        args.contradiction_review_queue,
+        args.contradiction_review_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7086,6 +7143,13 @@ def main() -> None:
 
     if args.contradiction_summary_graph:
         cmd_contradiction_summary_graph()
+
+    # Phase 62D — Contradiction Operator Review Queue
+    if args.contradiction_review_queue:
+        cmd_contradiction_review_queue()
+
+    if args.contradiction_review_status:
+        cmd_contradiction_review_status()
 
 
 if __name__ == "__main__":
