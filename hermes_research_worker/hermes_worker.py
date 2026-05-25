@@ -285,6 +285,10 @@ from contradiction_resolution_notes import (
     contradiction_resolution_summary_check,
 )
 from contradiction_dashboard import build_contradiction_dashboard
+from contradiction_governance_router import (
+    build_contradiction_governance_status,
+    contradiction_governance_routing_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4753,6 +4757,52 @@ def cmd_contradiction_dashboard(notify_telegram: bool = False) -> dict:
     return result
 
 
+def cmd_contradiction_governance_status() -> dict:
+    """Build contradiction-informed governance routing status."""
+    _section("CONTRADICTION-GOVERNANCE-STATUS")
+    result = build_contradiction_governance_status()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  governance_pressure      : {result.get('governance_pressure', 'UNKNOWN')}")
+    print(f"  pressure_delta           : {result.get('pressure_delta', 0)}")
+    print(f"  unresolved_count         : {result.get('unresolved_count', 0)}")
+    print(f"  open_high_count          : {result.get('open_high_count', 0)}")
+    print(f"  open_critical_count      : {result.get('open_critical_count', 0)}")
+    print(f"  resolved_count           : {result.get('resolved_count', 0)}")
+    print(f"  runtime_promotion_block  : {'Yes' if result.get('runtime_promotion_blocked') else 'No'}")
+    print(f"  truth_promotion_block    : {'Yes' if result.get('truth_promotion_blocked') else 'No'}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_contradiction_governance_routing() -> dict:
+    """Read last saved contradiction governance routing output."""
+    _section("CONTRADICTION-GOVERNANCE-ROUTING")
+    result = contradiction_governance_routing_check()
+    if result.get("status") == "NOT_RUN":
+        print("  status                   : NOT_RUN")
+        print("  Run --contradiction-governance-status first.")
+        return result
+    blocks = result.get("promotion_blocks", {})
+    runtime_block = blocks.get("runtime_promotion", {}) if isinstance(blocks, dict) else {}
+    truth_block = blocks.get("truth_promotion", {}) if isinstance(blocks, dict) else {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  governance_pressure      : {result.get('governance_pressure', 'UNKNOWN')}")
+    print(f"  pressure_delta           : {result.get('pressure_delta', 0)}")
+    print(f"  runtime_promotion_block  : {'Yes' if runtime_block.get('blocked') else 'No'}")
+    print(f"  truth_promotion_block    : {'Yes' if truth_block.get('blocked') else 'No'}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  advisory_only            : Yes")
+    print("  auto_resolved            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6283,6 +6333,16 @@ def main() -> None:
         action="store_true",
         help="Build compact contradiction dashboard summary. Use --notify-telegram to send.",
     )
+    parser.add_argument(
+        "--contradiction-governance-status",
+        action="store_true",
+        help="Build contradiction-informed governance pressure and promotion-block status.",
+    )
+    parser.add_argument(
+        "--contradiction-governance-routing",
+        action="store_true",
+        help="Read-only: show last saved contradiction governance routing decisions.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6585,6 +6645,8 @@ def main() -> None:
         args.contradiction_resolution_status,
         args.contradiction_resolution_summary,
         args.contradiction_dashboard,
+        args.contradiction_governance_status,
+        args.contradiction_governance_routing,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7403,6 +7465,13 @@ def main() -> None:
     # Phase 62I - Contradiction Dashboard Summary
     if args.contradiction_dashboard:
         cmd_contradiction_dashboard(notify_telegram=args.notify_telegram)
+
+    # Phase 63A - Contradiction-Informed Governance Routing
+    if args.contradiction_governance_status:
+        cmd_contradiction_governance_status()
+
+    if args.contradiction_governance_routing:
+        cmd_contradiction_governance_routing()
 
 
 if __name__ == "__main__":
