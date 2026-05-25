@@ -485,6 +485,55 @@ def format_decision_graph_card(result: dict[str, Any]) -> str:
     )
 
 
+def format_contradiction_review_card(result: dict[str, Any]) -> str:
+    """Concise Telegram card for the top-priority OPEN contradiction."""
+    top = result.get("top_priority_contradiction", {})
+    if not isinstance(top, dict) or not top:
+        return _lines(
+            "Contradiction Review Alert",
+            SEPARATOR,
+            "Queue: 0",
+            "Top contradiction: None",
+            "",
+            "Operator action:",
+            "No OPEN contradictions currently require review.",
+            "",
+            "Safety: Advisory only. No truth promotion. No auto-resolution.",
+            AUTHORITY_FOOTER,
+        )
+
+    reasons = top.get("priority_reasons", [])
+    if isinstance(reasons, list):
+        reason_text = ", ".join(str(r) for r in reasons[:5])
+    else:
+        reason_text = _text(reasons, "")
+    evidence_count = int(top.get("evidence_doc_count", 0) or 0)
+    linked_count = int(top.get("graph_link_count", 0) or 0)
+
+    return _lines(
+        "Contradiction Review Alert",
+        SEPARATOR,
+        f"Top: {top.get('contradiction_id', 'NONE')}",
+        f"Severity: {top.get('severity', 'UNKNOWN')}",
+        f"Conflict: {top.get('conflict_type', 'UNKNOWN')}",
+        f"Linked evidence count: {linked_count}",
+        f"Evidence docs: {evidence_count}",
+        "",
+        "Priority reasons:",
+        _short(reason_text, 180),
+        "",
+        "Claims:",
+        _short(top.get("claim_a", ""), 110),
+        _short(top.get("claim_b", ""), 110),
+        "",
+        "Operator action:",
+        _short(top.get("operator_action") or "Review evidence manually; do not resolve automatically.", 140),
+        "",
+        "Safety: Advisory only. No truth promotion. No auto-resolution. No runtime/replay/trading.",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_decision_memory_card(status: dict[str, Any]) -> str:
     """Human-readable Telegram card for Phase 58A/B decision memory operator summary."""
     state_counts = status.get("state_counts", {}) if isinstance(status.get("state_counts"), dict) else {}

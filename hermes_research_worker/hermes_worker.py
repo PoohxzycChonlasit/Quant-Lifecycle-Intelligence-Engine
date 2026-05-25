@@ -190,6 +190,7 @@ from decision_link_enrichment import (
 from hermes_telegram_formatter import (
     format_cognition_compression_card,
     format_compression_card,
+    format_contradiction_review_card,
     format_decision_memory_card,
     format_decision_graph_card,
     format_discovery_cooldown_card,
@@ -4585,6 +4586,50 @@ def cmd_contradiction_review_status() -> dict:
     return result
 
 
+def cmd_contradiction_review_alert(notify_telegram: bool = False) -> dict:
+    """Build concise operator alert for top-priority OPEN contradiction."""
+    _section("CONTRADICTION-REVIEW-ALERT")
+    ensure_utf8_stdout()
+    result = build_contradiction_review_queue()
+    message = format_contradiction_review_card(result)
+    result["alert_message"] = message
+    top = result.get("top_priority_contradiction", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  queue_count              : {result.get('queue_count', 0)}")
+    print(f"  top_contradiction        : {top.get('contradiction_id', 'NONE')}")
+    print(f"  severity                 : {top.get('severity', 'UNKNOWN')}")
+    print(f"  conflict_type            : {top.get('conflict_type', 'UNKNOWN')}")
+    print(f"  linked_evidence_count    : {top.get('graph_link_count', 0)}")
+    print(f"  evidence_doc_count       : {top.get('evidence_doc_count', 0)}")
+    print(f"  priority_reasons         : {', '.join(top.get('priority_reasons', []))}")
+    print(f"  operator_action          : {top.get('operator_action', 'Review evidence manually.')}")
+    print("  advisory_only            : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+
+    notification = None
+    if notify_telegram:
+        anti_spam = anti_spam_decision("contradiction-review-alert", message)
+        if anti_spam.get("should_send"):
+            notification = send_telegram_notification(message)
+        else:
+            notification = {
+                "ok": True,
+                "notification_sent": False,
+                "status": anti_spam.get("status", "SUPPRESSED"),
+            }
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6073,6 +6118,11 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved contradiction review queue status.",
     )
+    parser.add_argument(
+        "--contradiction-review-alert",
+        action="store_true",
+        help="Show top-priority OPEN contradiction alert. Use --notify-telegram to send.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6367,6 +6417,7 @@ def main() -> None:
         args.contradiction_summary_graph,
         args.contradiction_review_queue,
         args.contradiction_review_status,
+        args.contradiction_review_alert,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7150,6 +7201,9 @@ def main() -> None:
 
     if args.contradiction_review_status:
         cmd_contradiction_review_status()
+
+    if args.contradiction_review_alert:
+        cmd_contradiction_review_alert(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":
