@@ -296,6 +296,10 @@ from session_edge_review_plan import (
     session_edge_review_plan_check,
     session_edge_review_status_check,
 )
+from session_edge_evidence_collector_plan import (
+    build_session_edge_collector_plan,
+    session_edge_collector_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4891,6 +4895,42 @@ def cmd_session_edge_review_status() -> dict:
     return result
 
 
+def cmd_session_edge_collector_plan() -> dict:
+    """Build SESSION_EDGE evidence collector plan without executing replay."""
+    _section("SESSION-EDGE-COLLECTOR-PLAN")
+    result = build_session_edge_collector_plan()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  collection_mode          : {result.get('collection_mode', '')}")
+    print(f"  metric_count             : {result.get('metric_count', 0)}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  replay_executed          : No")
+    print("  runtime_repo_mutated     : No")
+    print("  trading_modified         : No")
+    print("  contradiction_resolved   : No")
+    print("  truth_promoted           : No")
+    return result
+
+
+def cmd_session_edge_collector_status() -> dict:
+    """Read last saved SESSION_EDGE collector status."""
+    _section("SESSION-EDGE-COLLECTOR-STATUS")
+    result = session_edge_collector_status_check()
+    if result.get("status") == "NOT_RUN":
+        print("  status                   : NOT_RUN")
+        print("  Run --session-edge-collector-plan first.")
+        return result
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  collection_mode          : {result.get('collection_mode', '')}")
+    print(f"  metric_count             : {result.get('metric_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  replay_executed          : No")
+    print("  runtime_repo_mutated     : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6446,6 +6486,16 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved SESSION_EDGE review plan status.",
     )
+    parser.add_argument(
+        "--session-edge-collector-plan",
+        action="store_true",
+        help="Build SESSION_EDGE evidence collector plan. Plan-only; no replay execution.",
+    )
+    parser.add_argument(
+        "--session-edge-collector-status",
+        action="store_true",
+        help="Read-only: show last saved SESSION_EDGE evidence collector status.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6753,6 +6803,8 @@ def main() -> None:
         args.contradiction_governance_alert,
         args.session_edge_review_plan,
         args.session_edge_review_status,
+        args.session_edge_collector_plan,
+        args.session_edge_collector_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7588,6 +7640,13 @@ def main() -> None:
 
     if args.session_edge_review_status:
         cmd_session_edge_review_status()
+
+    # Phase 63G - Session Edge Evidence Collector Plan
+    if args.session_edge_collector_plan:
+        cmd_session_edge_collector_plan()
+
+    if args.session_edge_collector_status:
+        cmd_session_edge_collector_status()
 
 
 if __name__ == "__main__":
