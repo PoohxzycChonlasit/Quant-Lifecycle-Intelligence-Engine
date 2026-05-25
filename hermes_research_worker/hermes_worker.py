@@ -260,6 +260,12 @@ from manual_memory_review_planner import (
     manual_review_status_check,
     manual_review_plan_check,
 )
+from contradiction_memory import (
+    build_contradiction_status,
+    create_contradiction,
+    contradiction_status_check,
+    contradiction_summary_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4406,6 +4412,66 @@ def cmd_manual_memory_review_plan() -> dict:
     return result
 
 
+def cmd_contradiction_status() -> dict:
+    """Scan contradiction memory and write advisory status outputs."""
+    _section("CONTRADICTION-STATUS")
+    ensure_utf8_stdout()
+    result = build_contradiction_status()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  total_contradictions     : {result.get('total_contradictions', 0)}")
+    print(f"  open_count               : {result.get('open_count', 0)}")
+    print(f"  operator_review_required : {result.get('operator_review_required_count', 0)}")
+    print("  truth_promoted           : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    print("  auto_resolved            : No")
+    return result
+
+
+def cmd_contradiction_create(
+    claim_a: str,
+    claim_b: str,
+    source_a: str,
+    source_b: str,
+    conflict_type: str,
+    severity: str,
+) -> dict:
+    """Create an OPEN contradiction note. Advisory only; no resolution."""
+    _section("CONTRADICTION-CREATE")
+    ensure_utf8_stdout()
+    result = create_contradiction(claim_a, claim_b, source_a, source_b, conflict_type, severity)
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  state                    : {result.get('state', 'UNKNOWN')}")
+    print(f"  severity                 : {result.get('severity', 'UNKNOWN')}")
+    print(f"  note_path                : {result.get('note_path', '')}")
+    print("  operator_review_required : Yes")
+    print("  truth_promoted           : No")
+    print("  runtime_modified         : No")
+    print("  replay_modified          : No")
+    print("  trading_modified         : No")
+    print("  auto_resolved            : No")
+    return result
+
+
+def cmd_contradiction_summary() -> dict:
+    """Read-only summary from last saved contradiction outputs."""
+    _section("CONTRADICTION-SUMMARY")
+    ensure_utf8_stdout()
+    result = contradiction_summary_check()
+    status = result.get("status", "UNKNOWN")
+    print(f"  status                   : {status}")
+    if status == "NOT_RUN":
+        print("  Run --contradiction-status first.")
+        return result
+    print(f"  total_contradictions     : {result.get('total_contradictions', 0)}")
+    print(f"  open_count               : {result.get('open_count', 0)}")
+    for state, count in sorted(result.get("state_counts", {}).items()):
+        print(f"  [{state:11}]             : {count}")
+    print("  vault_mutated            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -5843,6 +5909,29 @@ def main() -> None:
         help="Read-only: show last saved manual memory review plan.",
     )
 
+    # Phase 62A — Contradiction Memory Layer
+    parser.add_argument(
+        "--contradiction-status",
+        action="store_true",
+        help="Scan contradiction memory and write advisory status outputs.",
+    )
+    parser.add_argument(
+        "--contradiction-create",
+        action="store_true",
+        help="Create an OPEN contradiction memory record. Requires claim/source/conflict fields.",
+    )
+    parser.add_argument(
+        "--contradiction-summary",
+        action="store_true",
+        help="Read-only: show last saved contradiction memory summary.",
+    )
+    parser.add_argument("--claim-a", help="First conflicting claim for --contradiction-create.")
+    parser.add_argument("--claim-b", help="Second conflicting claim for --contradiction-create.")
+    parser.add_argument("--source-a", help="Source for claim A.")
+    parser.add_argument("--source-b", help="Source for claim B.")
+    parser.add_argument("--conflict-type", help="Conflict type, e.g. RESEARCH_CLAIM, DECISION, FRONTIER_HYPOTHESIS.")
+    parser.add_argument("--severity", help="Contradiction severity: LOW, MEDIUM, HIGH, or CRITICAL.")
+
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
         "--bridge-gate-status",
@@ -6128,6 +6217,9 @@ def main() -> None:
         args.secondary_memory_apply,
         args.manual_memory_review_status,
         args.manual_memory_review_plan,
+        args.contradiction_status,
+        args.contradiction_create,
+        args.contradiction_summary,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -6864,6 +6956,36 @@ def main() -> None:
 
     if args.manual_memory_review_plan:
         cmd_manual_memory_review_plan()
+
+    # Phase 62A — Contradiction Memory Layer
+    if args.contradiction_status:
+        cmd_contradiction_status()
+
+    if args.contradiction_create:
+        required = [
+            args.claim_a,
+            args.claim_b,
+            args.source_a,
+            args.source_b,
+            args.conflict_type,
+            args.severity,
+        ]
+        if not all(required):
+            parser.error(
+                "--contradiction-create requires --claim-a, --claim-b, "
+                "--source-a, --source-b, --conflict-type, and --severity"
+            )
+        cmd_contradiction_create(
+            args.claim_a,
+            args.claim_b,
+            args.source_a,
+            args.source_b,
+            args.conflict_type,
+            args.severity,
+        )
+
+    if args.contradiction_summary:
+        cmd_contradiction_summary()
 
 
 if __name__ == "__main__":
