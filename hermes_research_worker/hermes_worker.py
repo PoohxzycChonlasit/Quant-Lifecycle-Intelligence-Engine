@@ -291,6 +291,11 @@ from contradiction_governance_router import (
     contradiction_governance_status_check,
     contradiction_governance_routing_check,
 )
+from session_edge_review_plan import (
+    build_session_edge_review_plan,
+    session_edge_review_plan_check,
+    session_edge_review_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -4847,6 +4852,45 @@ def cmd_contradiction_governance_alert(notify_telegram: bool = False) -> dict:
     return result
 
 
+def cmd_session_edge_review_plan() -> dict:
+    """Build SESSION_EDGE evidence review plan without resolving contradiction."""
+    _section("SESSION-EDGE-REVIEW-PLAN")
+    result = build_session_edge_review_plan()
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  contradiction_state      : {result.get('contradiction_state', '')}")
+    print(f"  evidence_requirements    : {len(result.get('evidence_requirements', []))}")
+    print(f"  recommended_next_action  : {result.get('recommended_next_action', '')}")
+    print("  resolution_allowed       : No")
+    print("  review_plan_only         : Yes")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  trading_modified         : No")
+    return result
+
+
+def cmd_session_edge_review_status() -> dict:
+    """Read last saved SESSION_EDGE review status."""
+    _section("SESSION-EDGE-REVIEW-STATUS")
+    result = session_edge_review_status_check()
+    if result.get("status") == "NOT_RUN":
+        print("  status                   : NOT_RUN")
+        print("  Run --session-edge-review-plan first.")
+        return result
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  contradiction_id         : {result.get('contradiction_id', '')}")
+    print(f"  contradiction_state      : {result.get('contradiction_state', '')}")
+    print(f"  evidence_requirements    : {result.get('evidence_requirement_count', 0)}")
+    print(f"  recommended_next_action  : {result.get('recommended_next_action', '')}")
+    print("  vault_mutated            : No")
+    print("  resolution_allowed       : No")
+    print("  truth_promoted           : No")
+    print("  replay_executed          : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6392,6 +6436,16 @@ def main() -> None:
         action="store_true",
         help="Read-only: show contradiction governance alert card. Use --notify-telegram to send.",
     )
+    parser.add_argument(
+        "--session-edge-review-plan",
+        action="store_true",
+        help="Build SESSION_EDGE evidence review plan. Review-only; no resolution.",
+    )
+    parser.add_argument(
+        "--session-edge-review-status",
+        action="store_true",
+        help="Read-only: show last saved SESSION_EDGE review plan status.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6697,6 +6751,8 @@ def main() -> None:
         args.contradiction_governance_status,
         args.contradiction_governance_routing,
         args.contradiction_governance_alert,
+        args.session_edge_review_plan,
+        args.session_edge_review_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7525,6 +7581,13 @@ def main() -> None:
 
     if args.contradiction_governance_alert:
         cmd_contradiction_governance_alert(notify_telegram=args.notify_telegram)
+
+    # Phase 63F - Session Edge Evidence Review Plan
+    if args.session_edge_review_plan:
+        cmd_session_edge_review_plan()
+
+    if args.session_edge_review_status:
+        cmd_session_edge_review_status()
 
 
 if __name__ == "__main__":
