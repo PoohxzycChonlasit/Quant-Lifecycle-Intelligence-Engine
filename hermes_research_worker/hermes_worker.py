@@ -318,6 +318,10 @@ from executable_blocker_registry import (
     build_executable_blocker_registry,
     executable_blocker_status_check,
 )
+from executable_unlock_tracker import (
+    build_executable_unlock_tracker,
+    executable_unlock_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5158,6 +5162,52 @@ def cmd_executable_blocker_status() -> dict:
     return result
 
 
+def cmd_executable_unlock_tracker() -> dict:
+    """Build executable truth unlock tracker."""
+    _section("EXECUTABLE-UNLOCK-TRACKER")
+    ensure_utf8_stdout()
+    result = build_executable_unlock_tracker()
+    top = result.get("top_unlock_requirement", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  unlock_state             : {result.get('unlock_state', 'UNKNOWN')}")
+    print(f"  progress_count           : {result.get('progress_count', 0)}")
+    print(f"  blocked_count            : {result.get('blocked_count', 0)}")
+    print(f"  ready_for_review_count   : {result.get('ready_for_review_count', 0)}")
+    print(f"  top_unlock_requirement   : {top.get('requirement_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    print("  operator_required        : Yes")
+    return result
+
+
+def cmd_executable_unlock_status() -> dict:
+    """Read-only executable truth unlock tracker status."""
+    _section("EXECUTABLE-UNLOCK-STATUS")
+    ensure_utf8_stdout()
+    result = executable_unlock_status_check()
+    top = result.get("top_unlock_requirement", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-unlock-tracker first.")
+        return result
+    print(f"  unlock_state             : {result.get('unlock_state', 'UNKNOWN')}")
+    print(f"  progress_count           : {result.get('progress_count', 0)}")
+    print(f"  blocked_count            : {result.get('blocked_count', 0)}")
+    print(f"  ready_for_review_count   : {result.get('ready_for_review_count', 0)}")
+    print(f"  top_unlock_requirement   : {top.get('requirement_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6770,6 +6820,16 @@ def main() -> None:
         action="store_true",
         help="Build executable truth blocker registry. Advisory only; no unblock or approval.",
     )
+    parser.add_argument(
+        "--executable-unlock-status",
+        action="store_true",
+        help="Read-only: show last saved executable truth unlock tracker status.",
+    )
+    parser.add_argument(
+        "--executable-unlock-tracker",
+        action="store_true",
+        help="Build executable truth unlock tracker. Advisory only; no unlock or approval.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7087,6 +7147,8 @@ def main() -> None:
         args.executable_approval_gate,
         args.executable_blocker_status,
         args.executable_blocker_registry,
+        args.executable_unlock_status,
+        args.executable_unlock_tracker,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7961,6 +8023,13 @@ def main() -> None:
 
     if args.executable_blocker_registry:
         cmd_executable_blocker_registry()
+
+    # Phase 65D - Executable Unlock Tracker
+    if args.executable_unlock_status:
+        cmd_executable_unlock_status()
+
+    if args.executable_unlock_tracker:
+        cmd_executable_unlock_tracker()
 
 
 if __name__ == "__main__":
