@@ -6,7 +6,7 @@ Deterministic advisory task queue for operator research planning.
 
 ## Summary
 
-- Generated: 2026-05-26 10:51:48
+- Generated: 2026-05-26 11:06:49
 - total_tasks: 19
 - ready_tasks: 14
 - blocked_tasks: 3
