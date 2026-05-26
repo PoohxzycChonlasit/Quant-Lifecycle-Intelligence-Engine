@@ -67,6 +67,7 @@ from hermes_telegram_formatter import (
     format_attention_status_card,
     format_daily_digest_card,
     format_external_bridge_card,
+    format_executable_farming_card,
     format_memory_decay_card,
     format_ontology_pressure_card,
     format_proposal_cards,
@@ -344,7 +345,6 @@ from executable_farming_progress import (
 )
 from executable_farming_dashboard import (
     build_executable_farming_dashboard,
-    format_executable_farming_dashboard_card,
 )
 from executable_unlock_pressure import (
     build_executable_unlock_pressure,
@@ -5469,7 +5469,7 @@ def cmd_executable_farming_dashboard(notify_telegram: bool = False) -> dict:
     print(f"  operator_action          : {result.get('operator_action', '')}")
     notification = {"ok": False, "notification_sent": False, "status": "NOT_REQUESTED"}
     if notify_telegram:
-        message = format_executable_farming_dashboard_card(result)
+        message = format_executable_farming_card(result)
         anti_spam = anti_spam_decision("executable-farming-dashboard", message)
         if anti_spam["should_send"]:
             notification = send_telegram_notification(message)
@@ -5491,7 +5491,7 @@ def cmd_executable_farming_dashboard(notify_telegram: bool = False) -> dict:
     return result
 
 
-def cmd_executable_unlock_pressure() -> dict:
+def cmd_executable_unlock_pressure(notify_telegram: bool = False) -> dict:
     """Build executable unlock pressure monitor."""
     _section("EXECUTABLE-UNLOCK-PRESSURE")
     ensure_utf8_stdout()
@@ -5504,6 +5504,20 @@ def cmd_executable_unlock_pressure() -> dict:
     print(f"  top_pressure_target      : {top.get('pressure_id', 'NONE')}")
     print(f"  unlock_readiness         : {result.get('unlock_readiness', 'UNKNOWN')}")
     print(f"  operator_action          : {result.get('operator_action', '')}")
+    notification = {"ok": False, "notification_sent": False, "status": "NOT_REQUESTED"}
+    if notify_telegram:
+        message = format_executable_farming_card(result)
+        anti_spam = anti_spam_decision("executable-unlock-pressure", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "notification_sent": False, "status": anti_spam.get("status", "SUPPRESSED")}
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
     print("  advisory_only            : Yes")
     print("  runtime_modified         : No")
     print("  replay_executed          : No")
@@ -8469,7 +8483,7 @@ def main() -> None:
 
     # Phase 66E - Executable Farming Unlock Pressure
     if args.executable_unlock_pressure:
-        cmd_executable_unlock_pressure()
+        cmd_executable_unlock_pressure(notify_telegram=args.notify_telegram)
 
     if args.executable_unlock_pressure_status:
         cmd_executable_unlock_pressure_status()

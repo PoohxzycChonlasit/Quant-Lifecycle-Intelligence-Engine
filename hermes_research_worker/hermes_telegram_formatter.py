@@ -1071,6 +1071,70 @@ def format_executable_reality_card(result: dict[str, Any]) -> str:
     )
 
 
+def _identifier_from_payload(payload: object, *keys: str, default: str = "NONE") -> str:
+    if isinstance(payload, dict):
+        for key in keys:
+            value = payload.get(key)
+            if value:
+                return _text(value, default)
+    if payload:
+        return _text(payload, default)
+    return default
+
+
+def format_executable_farming_card(result: dict[str, Any]) -> str:
+    """Format PH66 executable evidence farming notification cards."""
+    farming_state = _text(result.get("farming_state"), "SEEDING")
+    pressure_state = _text(result.get("pressure_state"), "LOW")
+    unlock_readiness = _text(
+        result.get("unlock_readiness", result.get("executable_truth_state")),
+        "LOCKED",
+    )
+    top_target = _identifier_from_payload(
+        result.get("top_target"),
+        "target_id",
+        "progress_id",
+        "pressure_id",
+    )
+    top_pressure = _identifier_from_payload(
+        result.get("top_pressure_target"),
+        "pressure_id",
+        "target_id",
+        "progress_id",
+    )
+    frontier_count = int(result.get("frontier_count", 0) or 0)
+    operator_action = _short(
+        result.get("operator_action") or "Operator review required; keep executable truth locked.",
+        140,
+    )
+
+    if pressure_state == "FRONTIER" or unlock_readiness in {"READY_FOR_REVIEW", "UNLOCKED"}:
+        priority = "HIGH"
+    elif pressure_state in {"HIGH", "MEDIUM"}:
+        priority = pressure_state
+    else:
+        priority = "LOW"
+
+    return _join(
+        SEPARATOR,
+        "EXECUTABLE EVIDENCE FARMING",
+        SEPARATOR,
+        f"Farming State: {farming_state}",
+        f"Pressure: {pressure_state}",
+        f"Unlock Readiness: {unlock_readiness}",
+        f"Priority: {priority}",
+        f"Top Target: {top_target}",
+        f"Top Pressure: {top_pressure}",
+        f"Frontier Count: {frontier_count}",
+        "Classes: FARMING_PROGRESS | PRESSURE_CHANGE | FRONTIER_SIGNAL | UNLOCK_READINESS",
+        "Anti-spam: cooldown + aggregation; suppress repeated LOCKED/SEEDING duplicates",
+        "",
+        f"Action: {operator_action}",
+        "",
+        AUTHORITY_FOOTER,
+    )
+
+
 def format_cognition_compression_card(result: dict[str, Any]) -> str:
     """Format cognition compression + graph repair status as a Telegram card."""
     if result.get("status") == "NOT_RUN":
