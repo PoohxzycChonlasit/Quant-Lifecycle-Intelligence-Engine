@@ -310,6 +310,10 @@ from executable_review_queue import (
     build_executable_review_queue,
     executable_review_status_check,
 )
+from executable_approval_gate import (
+    build_executable_approval_gate,
+    executable_approval_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5059,6 +5063,51 @@ def cmd_executable_review_status() -> dict:
     return result
 
 
+def cmd_executable_approval_gate() -> dict:
+    """Build executable cognition approval gate."""
+    _section("EXECUTABLE-APPROVAL-GATE")
+    ensure_utf8_stdout()
+    result = build_executable_approval_gate()
+    top = result.get("top_blocker", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  gate_status              : {result.get('gate_status', 'UNKNOWN')}")
+    print(f"  blocked_items            : {len(result.get('blocked_items', []))}")
+    print(f"  needs_evidence_items     : {len(result.get('needs_evidence_items', []))}")
+    print(f"  approved_for_review_items: {len(result.get('approved_for_review_items', []))}")
+    print(f"  top_blocker              : {top.get('item_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_resolved            : No")
+    return result
+
+
+def cmd_executable_approval_status() -> dict:
+    """Read-only executable cognition approval gate status."""
+    _section("EXECUTABLE-APPROVAL-STATUS")
+    ensure_utf8_stdout()
+    result = executable_approval_status_check()
+    top = result.get("top_blocker", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-approval-gate first.")
+        return result
+    print(f"  gate_status              : {result.get('gate_status', 'UNKNOWN')}")
+    print(f"  blocked_items            : {result.get('blocked_count', 0)}")
+    print(f"  needs_evidence_items     : {result.get('needs_evidence_count', 0)}")
+    print(f"  approved_for_review_items: {result.get('approved_for_review_count', 0)}")
+    print(f"  top_blocker              : {top.get('item_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6649,6 +6698,16 @@ def main() -> None:
         action="store_true",
         help="Build executable cognition review queue. Advisory only; no runtime, replay, bot, or approval.",
     )
+    parser.add_argument(
+        "--executable-approval-status",
+        action="store_true",
+        help="Read-only: show last saved executable cognition approval gate status.",
+    )
+    parser.add_argument(
+        "--executable-approval-gate",
+        action="store_true",
+        help="Build executable cognition approval gate. Advisory only; no executable approval.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6963,6 +7022,8 @@ def main() -> None:
         args.session_edge_dashboard,
         args.executable_review_status,
         args.executable_review_queue,
+        args.executable_approval_status,
+        args.executable_approval_gate,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7823,6 +7884,13 @@ def main() -> None:
 
     if args.executable_review_queue:
         cmd_executable_review_queue()
+
+    # Phase 65B - Executable Approval Gate
+    if args.executable_approval_status:
+        cmd_executable_approval_status()
+
+    if args.executable_approval_gate:
+        cmd_executable_approval_gate()
 
 
 if __name__ == "__main__":
