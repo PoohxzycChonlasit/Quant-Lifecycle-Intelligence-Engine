@@ -1,0 +1,83 @@
+{
+  "dry_run": true,
+  "ingest_allowed": false,
+  "contradiction_id": "CM-20260525-CA5703",
+  "record_type": "SESSION_EDGE_EVIDENCE_INTAKE_DRAFT",
+  "session_window": "09h10h",
+  "asset": {
+    "value": "BTC_ETH_SPLIT",
+    "detail": "BTC cleaner but small sample; ETH larger sample and mixed count.",
+    "source_quality": "AUDIT_DERIVED"
+  },
+  "lifecycle_phase": {
+    "value": "OPENING_AND_ACTIVE",
+    "detail": "Target bucket evidence includes both OPENING and ACTIVE context; close lifecycle is not used.",
+    "source_quality": "AUDIT_DERIVED"
+  },
+  "signal_pnl": {
+    "value": 0.069378,
+    "unit": "USDC_SIGNAL_MODE",
+    "source_quality": "AUDIT_DERIVED_SIGNAL_MODE",
+    "runtime_truth": false
+  },
+  "executable_pnl": {
+    "value": null,
+    "status": "BLOCKED",
+    "display_value": "N/A",
+    "blocker": "MOS/executable realism scope not defined; executable_pnl probe blocked.",
+    "runtime_truth": false
+  },
+  "dust_ratio": {
+    "value": 1.0,
+    "display_value": "100%",
+    "source_quality": "AUDIT_DERIVED",
+    "note": "Current compared evidence remains dust-zone/simulation-only."
+  },
+  "loss_cluster": {
+    "value": "AUDIT_DERIVED_FAST_SL_CONTEXT",
+    "classification": [
+      "AUDIT_DERIVED",
+      "ADVISORY"
+    ],
+    "runtime_truth": false,
+    "remaining_gap": "No canonical raw loss_cluster field."
+  },
+  "regime": {
+    "value": "AUDIT_DERIVED_09H_TREND_CONTINUATION_CONTEXT",
+    "regime_source": "AUDIT_DERIVED",
+    "runtime_truth_status": "UNKNOWN",
+    "classification": [
+      "AUDIT_DERIVED",
+      "ADVISORY",
+      "PARTIAL"
+    ],
+    "remaining_gap": "Audit-derived labels must not replace runtime UNKNOWN."
+  },
+  "price_bucket": "0.50-0.70",
+  "sample_count": {
+    "value": 27,
+    "source_window": "Phase64A structural 09h10h + 0.50-0.70 bucket",
+    "source_quality": "AUDIT_DERIVED"
+  },
+  "source_type": "DRY_RUN_AUDIT_DERIVED_ADVISORY_CONTEXT",
+  "evidence_quality": [
+    "AUDIT_DERIVED",
+    "ADVISORY",
+    "PARTIAL",
+    "EXECUTABLE_PNL_BLOCKED"
+  ],
+  "source_paths": [
+    "docs/phase64_runtime_mapping/FIELD_MAPPING_MATRIX.md",
+    "docs/phase64_runtime_mapping/LOSS_REGIME_PROBE_RESULT.md",
+    "docs/phase64_runtime_mapping/EVIDENCE_QUALITY_CLASSIFICATION.md",
+    "obsidian_quant_research_os/84_SESSION_EDGE_INTAKE/INTAKE_SCHEMA.md"
+  ],
+  "safety": {
+    "runtime_reads": false,
+    "replay_run": false,
+    "bot_run": false,
+    "contradiction_resolution": false,
+    "truth_promotion": false
+  },
+  "operator_action": "Review dry-run record; approve or revise derived loss_cluster and regime wording before any future intake; define MOS scope before executable_pnl probe."
+}
