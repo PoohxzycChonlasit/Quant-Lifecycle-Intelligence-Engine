@@ -314,6 +314,10 @@ from executable_approval_gate import (
     build_executable_approval_gate,
     executable_approval_status_check,
 )
+from executable_blocker_registry import (
+    build_executable_blocker_registry,
+    executable_blocker_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5108,6 +5112,52 @@ def cmd_executable_approval_status() -> dict:
     return result
 
 
+def cmd_executable_blocker_registry() -> dict:
+    """Build executable truth blocker registry."""
+    _section("EXECUTABLE-BLOCKER-REGISTRY")
+    ensure_utf8_stdout()
+    result = build_executable_blocker_registry()
+    top = result.get("top_blocker", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  blocker_count            : {result.get('blocker_count', 0)}")
+    print(f"  active_count             : {result.get('active_count', 0)}")
+    print(f"  watching_count           : {result.get('watching_count', 0)}")
+    print(f"  resolved_count           : {result.get('resolved_count', 0)}")
+    print(f"  top_blocker              : {top.get('blocker_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unblocked           : No")
+    print("  operator_required        : Yes")
+    return result
+
+
+def cmd_executable_blocker_status() -> dict:
+    """Read-only executable truth blocker registry status."""
+    _section("EXECUTABLE-BLOCKER-STATUS")
+    ensure_utf8_stdout()
+    result = executable_blocker_status_check()
+    top = result.get("top_blocker", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-blocker-registry first.")
+        return result
+    print(f"  blocker_count            : {result.get('blocker_count', 0)}")
+    print(f"  active_count             : {result.get('active_count', 0)}")
+    print(f"  watching_count           : {result.get('watching_count', 0)}")
+    print(f"  resolved_count           : {result.get('resolved_count', 0)}")
+    print(f"  top_blocker              : {top.get('blocker_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6711,6 +6761,17 @@ def main() -> None:
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
+        "--executable-blocker-status",
+        action="store_true",
+        help="Read-only: show last saved executable truth blocker registry status.",
+    )
+    parser.add_argument(
+        "--executable-blocker-registry",
+        action="store_true",
+        help="Build executable truth blocker registry. Advisory only; no unblock or approval.",
+    )
+
+    parser.add_argument(
         "--bridge-gate-status",
         action="store_true",
         help="Read-only: show bridge pipeline gate decisions from governance output.",
@@ -7024,6 +7085,8 @@ def main() -> None:
         args.executable_review_queue,
         args.executable_approval_status,
         args.executable_approval_gate,
+        args.executable_blocker_status,
+        args.executable_blocker_registry,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7891,6 +7954,13 @@ def main() -> None:
 
     if args.executable_approval_gate:
         cmd_executable_approval_gate()
+
+    # Phase 65C - Executable Blocker Registry
+    if args.executable_blocker_status:
+        cmd_executable_blocker_status()
+
+    if args.executable_blocker_registry:
+        cmd_executable_blocker_registry()
 
 
 if __name__ == "__main__":
