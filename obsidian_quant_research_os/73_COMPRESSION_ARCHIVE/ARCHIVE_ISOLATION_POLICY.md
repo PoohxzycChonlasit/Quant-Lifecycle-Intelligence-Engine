@@ -33,12 +33,12 @@ Note: `memory_debt_observatory` currently reports total physical notes. The `com
 
 Phase 61B registration effect:
 
-| Metric | Before | After |
-|---|---|---|
-| total_vault_notes | 1013 | 1013 (unchanged) |
-| total_registered | 0 | 337 |
-| active_note_count | 1013 | 676 |
-| health | CRITICAL | HIGH |
+| Metric            | Before   | After            |
+| ----------------- | -------- | ---------------- |
+| total_vault_notes | 1013     | 1013 (unchanged) |
+| total_registered  | 0        | 337              |
+| active_note_count | 1013     | 676              |
+| health            | CRITICAL | HIGH             |
 
 Archiving the ARCHIVED_DUPLICATES layer reduces active pressure from CRITICAL to HIGH. Combined with [[ORPHAN_ISOLATION_POLICY]] isolation of 99 decision-memory orphans, the effective active graph pressure is substantially reduced.
 
