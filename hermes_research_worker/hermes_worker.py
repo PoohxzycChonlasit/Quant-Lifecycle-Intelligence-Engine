@@ -322,6 +322,10 @@ from executable_unlock_tracker import (
     build_executable_unlock_tracker,
     executable_unlock_status_check,
 )
+from executable_dashboard import (
+    build_executable_dashboard,
+    format_executable_dashboard_card,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5208,6 +5212,45 @@ def cmd_executable_unlock_status() -> dict:
     return result
 
 
+def cmd_executable_dashboard(notify_telegram: bool = False) -> dict:
+    """Build executable cognition dashboard."""
+    _section("EXECUTABLE-DASHBOARD")
+    ensure_utf8_stdout()
+    result = build_executable_dashboard()
+    top_blocker = result.get("top_blocker", {}) or {}
+    top_unlock = result.get("top_unlock_requirement", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  review_queue_count       : {result.get('review_queue_count', 0)}")
+    print(f"  gate_status              : {result.get('gate_status', 'UNKNOWN')}")
+    print(f"  blocker_count            : {result.get('blocker_count', 0)}")
+    print(f"  unlock_state             : {result.get('unlock_state', 'UNKNOWN')}")
+    print(f"  top_blocker              : {top_blocker.get('blocker_id', 'NONE')}")
+    print(f"  top_unlock_requirement   : {top_unlock.get('requirement_id', 'NONE')}")
+    print(f"  executable_truth_state   : {result.get('executable_truth_state', 'UNKNOWN')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    notification = {"ok": False, "notification_sent": False, "status": "NOT_REQUESTED"}
+    if notify_telegram:
+        message = format_executable_dashboard_card(result)
+        anti_spam = anti_spam_decision("executable-dashboard", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "notification_sent": False, "status": anti_spam.get("status", "SUPPRESSED")}
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6830,6 +6873,11 @@ def main() -> None:
         action="store_true",
         help="Build executable truth unlock tracker. Advisory only; no unlock or approval.",
     )
+    parser.add_argument(
+        "--executable-dashboard",
+        action="store_true",
+        help="Build executable cognition dashboard. Use --notify-telegram to send.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7149,6 +7197,7 @@ def main() -> None:
         args.executable_blocker_registry,
         args.executable_unlock_status,
         args.executable_unlock_tracker,
+        args.executable_dashboard,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -8030,6 +8079,10 @@ def main() -> None:
 
     if args.executable_unlock_tracker:
         cmd_executable_unlock_tracker()
+
+    # Phase 65E - Executable Dashboard
+    if args.executable_dashboard:
+        cmd_executable_dashboard(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":
