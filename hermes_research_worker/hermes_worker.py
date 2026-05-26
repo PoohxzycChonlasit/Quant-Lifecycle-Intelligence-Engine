@@ -306,6 +306,10 @@ from session_edge_evidence_intake import (
     session_edge_intake_status_check,
 )
 from session_edge_dashboard import build_session_edge_dashboard
+from executable_review_queue import (
+    build_executable_review_queue,
+    executable_review_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5010,6 +5014,51 @@ def cmd_session_edge_dashboard(notify_telegram: bool = False) -> dict:
     return result
 
 
+def cmd_executable_review_queue() -> dict:
+    """Build executable cognition operator review queue."""
+    _section("EXECUTABLE-REVIEW-QUEUE")
+    ensure_utf8_stdout()
+    result = build_executable_review_queue()
+    top = result.get("top_priority", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  queue_count              : {result.get('queue_count', 0)}")
+    print(f"  top_priority             : {top.get('item_id', 'NONE')}")
+    print(f"  priority_reason          : {result.get('priority_reason', '')}")
+    print(f"  blocked_count            : {result.get('blocked_count', 0)}")
+    print(f"  unlock_count             : {result.get('unlock_count', 0)}")
+    print(f"  frontier_count           : {result.get('frontier_count', 0)}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  truth_promoted           : No")
+    print("  executable_approved      : No")
+    print("  operator_required        : Yes")
+    return result
+
+
+def cmd_executable_review_status() -> dict:
+    """Read-only executable cognition review queue status."""
+    _section("EXECUTABLE-REVIEW-STATUS")
+    ensure_utf8_stdout()
+    result = executable_review_status_check()
+    top = result.get("top_priority", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-review-queue first.")
+        return result
+    print(f"  queue_count              : {result.get('queue_count', 0)}")
+    print(f"  top_priority             : {top.get('item_id', 'NONE')}")
+    print(f"  priority_reason          : {result.get('priority_reason', '')}")
+    print(f"  blocked_count            : {result.get('blocked_count', 0)}")
+    print(f"  unlock_count             : {result.get('unlock_count', 0)}")
+    print(f"  frontier_count           : {result.get('frontier_count', 0)}")
+    print("  vault_mutated            : No")
+    print("  truth_promoted           : No")
+    print("  executable_approved      : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6590,6 +6639,16 @@ def main() -> None:
         action="store_true",
         help="Build unified SESSION_EDGE review dashboard. Use --notify-telegram to send.",
     )
+    parser.add_argument(
+        "--executable-review-status",
+        action="store_true",
+        help="Read-only: show last saved executable cognition review queue status.",
+    )
+    parser.add_argument(
+        "--executable-review-queue",
+        action="store_true",
+        help="Build executable cognition review queue. Advisory only; no runtime, replay, bot, or approval.",
+    )
 
     # Phase 60D — Bridge Pipeline Gate Integration
     parser.add_argument(
@@ -6902,6 +6961,8 @@ def main() -> None:
         args.session_edge_intake_schema,
         args.session_edge_intake_status,
         args.session_edge_dashboard,
+        args.executable_review_status,
+        args.executable_review_queue,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -7755,6 +7816,13 @@ def main() -> None:
     # Phase 63I - Session Edge Review Dashboard
     if args.session_edge_dashboard:
         cmd_session_edge_dashboard(notify_telegram=args.notify_telegram)
+
+    # Phase 65A - Executable Review Queue
+    if args.executable_review_status:
+        cmd_executable_review_status()
+
+    if args.executable_review_queue:
+        cmd_executable_review_queue()
 
 
 if __name__ == "__main__":
