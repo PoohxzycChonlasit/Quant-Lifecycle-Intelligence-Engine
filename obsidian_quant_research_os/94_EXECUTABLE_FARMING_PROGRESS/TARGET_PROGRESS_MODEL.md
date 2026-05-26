@@ -1,0 +1,18 @@
+# Target Progress Model
+
+Tracked progress targets:
+
+- `EXECUTABLE_PNL_PROGRESS`
+- `PATH_JOIN_PROGRESS`
+- `MOS_PROGRESS`
+- `DUST_PROGRESS`
+- `RUNTIME_TRUTH_PROGRESS`
+
+States:
+
+- `SEEDING`
+- `GROWING`
+- `PARTIAL`
+- `READY_FOR_REVIEW`
+- `UNLOCKED`
+

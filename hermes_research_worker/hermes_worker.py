@@ -334,6 +334,14 @@ from executable_evidence_farming import (
     build_executable_farming_observatory,
     executable_farming_status_check,
 )
+from executable_farming_registry import (
+    build_executable_farming_registry,
+    executable_farming_target_status_check,
+)
+from executable_farming_progress import (
+    build_executable_farming_progress,
+    executable_farming_progress_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5343,6 +5351,96 @@ def cmd_executable_farming_status() -> dict:
     return result
 
 
+def cmd_executable_farming_registry() -> dict:
+    """Build executable farming target registry."""
+    _section("EXECUTABLE-FARMING-REGISTRY")
+    ensure_utf8_stdout()
+    result = build_executable_farming_registry()
+    top = result.get("top_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  top_target               : {top.get('target_id', 'NONE')}")
+    print(f"  seeding_count            : {result.get('seeding_count', 0)}")
+    print(f"  ready_for_review_count   : {result.get('ready_for_review_count', 0)}")
+    print(f"  unlocked_count           : {result.get('unlocked_count', 0)}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    return result
+
+
+def cmd_executable_farming_target_status() -> dict:
+    """Read-only executable farming target registry status."""
+    _section("EXECUTABLE-FARMING-TARGET-STATUS")
+    ensure_utf8_stdout()
+    result = executable_farming_target_status_check()
+    top = result.get("top_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-farming-registry first.")
+        return result
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  top_target               : {top.get('target_id', 'NONE')}")
+    print(f"  seeding_count            : {result.get('seeding_count', 0)}")
+    print(f"  ready_for_review_count   : {result.get('ready_for_review_count', 0)}")
+    print(f"  unlocked_count           : {result.get('unlocked_count', 0)}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
+def cmd_executable_farming_progress() -> dict:
+    """Build executable farming progress tracker."""
+    _section("EXECUTABLE-FARMING-PROGRESS")
+    ensure_utf8_stdout()
+    result = build_executable_farming_progress()
+    top = result.get("top_progress_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  progress_state           : {result.get('progress_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  growing_count            : {result.get('growing_count', 0)}")
+    print(f"  ready_count              : {result.get('ready_count', 0)}")
+    print(f"  top_progress_target      : {top.get('progress_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    return result
+
+
+def cmd_executable_farming_progress_status() -> dict:
+    """Read-only executable farming progress tracker status."""
+    _section("EXECUTABLE-FARMING-PROGRESS-STATUS")
+    ensure_utf8_stdout()
+    result = executable_farming_progress_status_check()
+    top = result.get("top_progress_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-farming-progress first.")
+        return result
+    print(f"  progress_state           : {result.get('progress_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  growing_count            : {result.get('growing_count', 0)}")
+    print(f"  ready_count              : {result.get('ready_count', 0)}")
+    print(f"  top_progress_target      : {top.get('progress_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6990,6 +7088,26 @@ def main() -> None:
         action="store_true",
         help="Build executable evidence farming observatory. Research-only; no runtime or approval.",
     )
+    parser.add_argument(
+        "--executable-farming-registry",
+        action="store_true",
+        help="Build executable evidence farming target registry. Research-only; no unlock or approval.",
+    )
+    parser.add_argument(
+        "--executable-farming-target-status",
+        action="store_true",
+        help="Read-only: show last saved executable farming target registry status.",
+    )
+    parser.add_argument(
+        "--executable-farming-progress",
+        action="store_true",
+        help="Build executable farming progress tracker. Research-only; no unlock or approval.",
+    )
+    parser.add_argument(
+        "--executable-farming-progress-status",
+        action="store_true",
+        help="Read-only: show last saved executable farming progress tracker status.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7314,6 +7432,10 @@ def main() -> None:
         args.executable_operator_review,
         args.executable_farming_status,
         args.executable_farming_observatory,
+        args.executable_farming_registry,
+        args.executable_farming_target_status,
+        args.executable_farming_progress,
+        args.executable_farming_progress_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -8213,6 +8335,20 @@ def main() -> None:
 
     if args.executable_farming_observatory:
         cmd_executable_farming_observatory()
+
+    # Phase 66B - Executable Farming Target Registry
+    if args.executable_farming_registry:
+        cmd_executable_farming_registry()
+
+    if args.executable_farming_target_status:
+        cmd_executable_farming_target_status()
+
+    # Phase 66C - Executable Farming Progress Tracker
+    if args.executable_farming_progress:
+        cmd_executable_farming_progress()
+
+    if args.executable_farming_progress_status:
+        cmd_executable_farming_progress_status()
 
 
 if __name__ == "__main__":
