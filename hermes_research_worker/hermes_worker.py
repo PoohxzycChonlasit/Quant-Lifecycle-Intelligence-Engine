@@ -342,6 +342,10 @@ from executable_farming_progress import (
     build_executable_farming_progress,
     executable_farming_progress_status_check,
 )
+from executable_farming_dashboard import (
+    build_executable_farming_dashboard,
+    format_executable_farming_dashboard_card,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5441,6 +5445,48 @@ def cmd_executable_farming_progress_status() -> dict:
     return result
 
 
+def cmd_executable_farming_dashboard(notify_telegram: bool = False) -> dict:
+    """Build executable farming dashboard."""
+    _section("EXECUTABLE-FARMING-DASHBOARD")
+    ensure_utf8_stdout()
+    result = build_executable_farming_dashboard()
+    top_target = result.get("top_target", {}) or {}
+    top_progress = result.get("top_progress_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  farming_state            : {result.get('farming_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  seeding_count            : {result.get('seeding_count', 0)}")
+    print(f"  growing_count            : {result.get('growing_count', 0)}")
+    print(f"  ready_count              : {result.get('ready_count', 0)}")
+    print(f"  unlock_candidates        : {result.get('unlock_candidates', 0)}")
+    print(f"  top_target               : {top_target.get('target_id', 'NONE')}")
+    print(f"  top_progress_target      : {top_progress.get('progress_id', 'NONE')}")
+    print(f"  executable_truth_state   : {result.get('executable_truth_state', 'UNKNOWN')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    notification = {"ok": False, "notification_sent": False, "status": "NOT_REQUESTED"}
+    if notify_telegram:
+        message = format_executable_farming_dashboard_card(result)
+        anti_spam = anti_spam_decision("executable-farming-dashboard", message)
+        if anti_spam["should_send"]:
+            notification = send_telegram_notification(message)
+        else:
+            notification = {"ok": False, "notification_sent": False, "status": anti_spam.get("status", "SUPPRESSED")}
+        result["anti_spam"] = anti_spam
+        print("  notify_telegram          : Yes")
+        print(f"  telegram_status          : {notification.get('status', 'UNKNOWN')}")
+    else:
+        print("  notify_telegram          : No")
+    result["notification"] = notification
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -7108,6 +7154,11 @@ def main() -> None:
         action="store_true",
         help="Read-only: show last saved executable farming progress tracker status.",
     )
+    parser.add_argument(
+        "--executable-farming-dashboard",
+        action="store_true",
+        help="Build executable farming dashboard. Use --notify-telegram to send.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7436,6 +7487,7 @@ def main() -> None:
         args.executable_farming_target_status,
         args.executable_farming_progress,
         args.executable_farming_progress_status,
+        args.executable_farming_dashboard,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -8349,6 +8401,10 @@ def main() -> None:
 
     if args.executable_farming_progress_status:
         cmd_executable_farming_progress_status()
+
+    # Phase 66D - Executable Farming Dashboard
+    if args.executable_farming_dashboard:
+        cmd_executable_farming_dashboard(notify_telegram=args.notify_telegram)
 
 
 if __name__ == "__main__":
