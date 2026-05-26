@@ -326,6 +326,10 @@ from executable_dashboard import (
     build_executable_dashboard,
     format_executable_dashboard_card,
 )
+from executable_operator_review import (
+    build_executable_operator_review,
+    executable_operator_review_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5251,6 +5255,47 @@ def cmd_executable_dashboard(notify_telegram: bool = False) -> dict:
     return result
 
 
+def cmd_executable_operator_review() -> dict:
+    """Build executable operator review workflow."""
+    _section("EXECUTABLE-OPERATOR-REVIEW")
+    ensure_utf8_stdout()
+    result = build_executable_operator_review()
+    print(f"  review_status            : {result.get('review_status', 'UNKNOWN')}")
+    print(f"  default_decision         : {result.get('default_decision', 'KEEP_BLOCKED')}")
+    print(f"  dashboard_state          : {result.get('dashboard_state', 'UNKNOWN')}")
+    print(f"  reviewable_items         : {len(result.get('reviewable_items', []))}")
+    print(f"  blocked_items            : {len(result.get('blocked_items', []))}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    return result
+
+
+def cmd_executable_operator_review_status() -> dict:
+    """Read-only executable operator review workflow status."""
+    _section("EXECUTABLE-OPERATOR-REVIEW-STATUS")
+    ensure_utf8_stdout()
+    result = executable_operator_review_status_check()
+    print(f"  review_status            : {result.get('review_status', 'UNKNOWN')}")
+    if result.get("review_status") == "NOT_RUN":
+        print("  Run --executable-operator-review first.")
+        return result
+    print(f"  default_decision         : {result.get('default_decision', 'KEEP_BLOCKED')}")
+    print(f"  dashboard_state          : {result.get('dashboard_state', 'UNKNOWN')}")
+    print(f"  reviewable_items         : {result.get('reviewable_count', 0)}")
+    print(f"  blocked_items            : {result.get('blocked_count', 0)}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6878,6 +6923,16 @@ def main() -> None:
         action="store_true",
         help="Build executable cognition dashboard. Use --notify-telegram to send.",
     )
+    parser.add_argument(
+        "--executable-operator-review-status",
+        action="store_true",
+        help="Read-only: show last saved executable operator review workflow status.",
+    )
+    parser.add_argument(
+        "--executable-operator-review",
+        action="store_true",
+        help="Build executable operator review workflow. Advisory only; no approval or unlock.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7198,6 +7253,8 @@ def main() -> None:
         args.executable_unlock_status,
         args.executable_unlock_tracker,
         args.executable_dashboard,
+        args.executable_operator_review_status,
+        args.executable_operator_review,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -8083,6 +8140,13 @@ def main() -> None:
     # Phase 65E - Executable Dashboard
     if args.executable_dashboard:
         cmd_executable_dashboard(notify_telegram=args.notify_telegram)
+
+    # Phase 65F - Executable Operator Review Workflow
+    if args.executable_operator_review_status:
+        cmd_executable_operator_review_status()
+
+    if args.executable_operator_review:
+        cmd_executable_operator_review()
 
 
 if __name__ == "__main__":
