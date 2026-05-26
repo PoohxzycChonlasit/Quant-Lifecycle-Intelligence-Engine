@@ -330,6 +330,10 @@ from executable_operator_review import (
     build_executable_operator_review,
     executable_operator_review_status_check,
 )
+from executable_evidence_farming import (
+    build_executable_farming_observatory,
+    executable_farming_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5296,6 +5300,49 @@ def cmd_executable_operator_review_status() -> dict:
     return result
 
 
+def cmd_executable_farming_observatory() -> dict:
+    """Build executable evidence farming observatory."""
+    _section("EXECUTABLE-EVIDENCE-FARMING")
+    ensure_utf8_stdout()
+    result = build_executable_farming_observatory()
+    top = result.get("top_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  farming_state            : {result.get('farming_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  unlock_candidates        : {result.get('unlock_candidate_count', 0)}")
+    print(f"  top_target               : {top.get('target_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    return result
+
+
+def cmd_executable_farming_status() -> dict:
+    """Read-only executable evidence farming observatory status."""
+    _section("EXECUTABLE-FARMING-STATUS")
+    ensure_utf8_stdout()
+    result = executable_farming_status_check()
+    top = result.get("top_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-farming-observatory first.")
+        return result
+    print(f"  farming_state            : {result.get('farming_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  unlock_candidates        : {result.get('unlock_candidate_count', 0)}")
+    print(f"  top_target               : {top.get('target_id', 'NONE')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -6933,6 +6980,16 @@ def main() -> None:
         action="store_true",
         help="Build executable operator review workflow. Advisory only; no approval or unlock.",
     )
+    parser.add_argument(
+        "--executable-farming-status",
+        action="store_true",
+        help="Read-only: show last saved executable evidence farming observatory status.",
+    )
+    parser.add_argument(
+        "--executable-farming-observatory",
+        action="store_true",
+        help="Build executable evidence farming observatory. Research-only; no runtime or approval.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7255,6 +7312,8 @@ def main() -> None:
         args.executable_dashboard,
         args.executable_operator_review_status,
         args.executable_operator_review,
+        args.executable_farming_status,
+        args.executable_farming_observatory,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -8147,6 +8206,13 @@ def main() -> None:
 
     if args.executable_operator_review:
         cmd_executable_operator_review()
+
+    # Phase 66A - Executable Evidence Farming Observatory
+    if args.executable_farming_status:
+        cmd_executable_farming_status()
+
+    if args.executable_farming_observatory:
+        cmd_executable_farming_observatory()
 
 
 if __name__ == "__main__":
