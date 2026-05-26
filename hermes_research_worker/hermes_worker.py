@@ -346,6 +346,10 @@ from executable_farming_dashboard import (
     build_executable_farming_dashboard,
     format_executable_farming_dashboard_card,
 )
+from executable_unlock_pressure import (
+    build_executable_unlock_pressure,
+    executable_unlock_pressure_status_check,
+)
 from bridge_pipeline_gate import bridge_gate_status
 from historical_saturation_bootstrap import (
     build_historical_saturation_registry,
@@ -5487,6 +5491,51 @@ def cmd_executable_farming_dashboard(notify_telegram: bool = False) -> dict:
     return result
 
 
+def cmd_executable_unlock_pressure() -> dict:
+    """Build executable unlock pressure monitor."""
+    _section("EXECUTABLE-UNLOCK-PRESSURE")
+    ensure_utf8_stdout()
+    result = build_executable_unlock_pressure()
+    top = result.get("top_pressure_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    print(f"  pressure_state           : {result.get('pressure_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  frontier_count           : {result.get('frontier_count', 0)}")
+    print(f"  top_pressure_target      : {top.get('pressure_id', 'NONE')}")
+    print(f"  unlock_readiness         : {result.get('unlock_readiness', 'UNKNOWN')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  advisory_only            : Yes")
+    print("  runtime_modified         : No")
+    print("  replay_executed          : No")
+    print("  bot_run                  : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    print("  auto_unlocked            : No")
+    return result
+
+
+def cmd_executable_unlock_pressure_status() -> dict:
+    """Read-only executable unlock pressure monitor status."""
+    _section("EXECUTABLE-UNLOCK-PRESSURE-STATUS")
+    ensure_utf8_stdout()
+    result = executable_unlock_pressure_status_check()
+    top = result.get("top_pressure_target", {}) or {}
+    print(f"  status                   : {result.get('status', 'UNKNOWN')}")
+    if result.get("status") == "NOT_RUN":
+        print("  Run --executable-unlock-pressure first.")
+        return result
+    print(f"  pressure_state           : {result.get('pressure_state', 'UNKNOWN')}")
+    print(f"  target_count             : {result.get('target_count', 0)}")
+    print(f"  frontier_count           : {result.get('frontier_count', 0)}")
+    print(f"  top_pressure_target      : {top.get('pressure_id', 'NONE')}")
+    print(f"  unlock_readiness         : {result.get('unlock_readiness', 'UNKNOWN')}")
+    print(f"  operator_action          : {result.get('operator_action', '')}")
+    print("  vault_mutated            : No")
+    print("  executable_approved      : No")
+    print("  truth_promoted           : No")
+    return result
+
+
 def cmd_decision_link_enrich(notify_telegram: bool = False) -> dict:
     """Run decision link enrichment. Writes enrichment + orphan reduction reports."""
     _section("DECISION-LINK-ENRICH")
@@ -7159,6 +7208,16 @@ def main() -> None:
         action="store_true",
         help="Build executable farming dashboard. Use --notify-telegram to send.",
     )
+    parser.add_argument(
+        "--executable-unlock-pressure",
+        action="store_true",
+        help="Build executable farming unlock pressure monitor. Research-only.",
+    )
+    parser.add_argument(
+        "--executable-unlock-pressure-status",
+        action="store_true",
+        help="Read-only: show last saved executable unlock pressure monitor status.",
+    )
 
     parser.add_argument(
         "--bridge-gate-status",
@@ -7488,6 +7547,8 @@ def main() -> None:
         args.executable_farming_progress,
         args.executable_farming_progress_status,
         args.executable_farming_dashboard,
+        args.executable_unlock_pressure,
+        args.executable_unlock_pressure_status,
     ]):
         parser.print_help()
         sys.exit(0)
@@ -8405,6 +8466,13 @@ def main() -> None:
     # Phase 66D - Executable Farming Dashboard
     if args.executable_farming_dashboard:
         cmd_executable_farming_dashboard(notify_telegram=args.notify_telegram)
+
+    # Phase 66E - Executable Farming Unlock Pressure
+    if args.executable_unlock_pressure:
+        cmd_executable_unlock_pressure()
+
+    if args.executable_unlock_pressure_status:
+        cmd_executable_unlock_pressure_status()
 
 
 if __name__ == "__main__":
