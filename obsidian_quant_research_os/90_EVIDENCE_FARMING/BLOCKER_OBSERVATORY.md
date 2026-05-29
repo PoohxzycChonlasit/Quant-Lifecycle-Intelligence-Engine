@@ -15,7 +15,7 @@
 
 Inventory blockers across the current review farm and classify their cross-review impact.
 
-This observatory summarizes blocker debt. It does not clear blockers, mutate runtime, run replay, resolve contradictions, approve executable truth, or promote claims.
+This observatory summarizes blocker debt and records operator-provided blocker status changes. It does not mutate runtime, run replay, resolve contradictions, approve executable truth, or promote claims.
 
 ## Source Basis
 
@@ -32,11 +32,11 @@ This observatory summarizes blocker debt. It does not clear blockers, mutate run
 
 | category | blocker_count | blocking | weakening | information_gap | governance |
 |---|---:|---:|---:|---:|---:|
-| `EXECUTABLE` | 5 | 5 | 0 | 3 | 1 |
-| `PATH_TRUTH` | 4 | 4 | 0 | 3 | 1 |
-| `SESSION_EDGE` | 8 | 4 | 2 | 2 | 1 |
+| `EXECUTABLE` | 4 | 4 | 0 | 2 | 1 |
+| `PATH_TRUTH` | 3 | 3 | 0 | 2 | 1 |
+| `SESSION_EDGE` | 7 | 3 | 2 | 1 | 1 |
 | `CONTRADICTIONS` | 3 | 1 | 0 | 0 | 2 |
-| `TOTAL_UNIQUE_BLOCKERS` | 11 | 7 | 2 | 5 | 3 |
+| `TOTAL_UNIQUE_BLOCKERS` | 10 | 6 | 2 | 4 | 3 |
 
 Count note: categories overlap. A blocker can affect multiple categories, so category counts are impact counts, while `TOTAL_UNIQUE_BLOCKERS` counts distinct blocker ids.
 
@@ -44,9 +44,8 @@ Count note: categories overlap. A blocker can affect multiple categories, so cat
 
 | blocker_id | class | categories | review_count | affected_reviews | severity | unlock_path |
 |---|---|---|---:|---|---|---|
-| `RUNTIME_TRUTH_UNKNOWN` | `BLOCKING / INFORMATION_GAP` | `EXECUTABLE`, `PATH_TRUTH`, `SESSION_EDGE` | 7 | `RFQ-SESSION-CA5703`, `RFQ-EXEC-PNL`, `RFQ-EXEC-MOS`, `RFQ-EXEC-RUNTIME`, `RFQ-PATH-RUNTIME`, `RFQ-PATH-MOS`, `RFQ-PATH-EXEC-PNL` | `CRITICAL` | Accept runtime truth source authority after `PATH_JOIN_0_77` is addressed. |
+| `RUNTIME_TRUTH_UNKNOWN` | `BLOCKING / INFORMATION_GAP` | `EXECUTABLE`, `PATH_TRUTH`, `SESSION_EDGE` | 7 | `RFQ-SESSION-CA5703`, `RFQ-EXEC-PNL`, `RFQ-EXEC-MOS`, `RFQ-EXEC-RUNTIME`, `RFQ-PATH-RUNTIME`, `RFQ-PATH-MOS`, `RFQ-PATH-EXEC-PNL` | `CRITICAL` | Accept runtime truth source authority now that `PATH_JOIN_0_77` has resolved. |
 | `MOS_UNKNOWN` | `BLOCKING / INFORMATION_GAP` | `EXECUTABLE`, `PATH_TRUTH`, `SESSION_EDGE` | 5 | `RFQ-SESSION-CA5703`, `RFQ-EXEC-PNL`, `RFQ-EXEC-MOS`, `RFQ-PATH-MOS`, `RFQ-PATH-EXEC-PNL` | `HIGH` | Define MOS source criteria after runtime truth authority. |
-| `PATH_JOIN_0_77` | `BLOCKING / INFORMATION_GAP` | `EXECUTABLE`, `PATH_TRUTH`, `SESSION_EDGE` | 5 | `RFQ-SESSION-CA5703`, `RFQ-EXEC-RUNTIME`, `RFQ-EXEC-PATH-PROGRESS`, `RFQ-PATH-JOIN`, `RFQ-PATH-RUNTIME` | `CRITICAL` | Define canonical source lineage with `run_id`, `paper_trade_replay_key`, and stable join path. |
 | `EXECUTABLE_PNL_BLOCKED` | `BLOCKING` | `EXECUTABLE`, `PATH_TRUTH`, `SESSION_EDGE` | 3 | `RFQ-SESSION-CA5703`, `RFQ-EXEC-PNL`, `RFQ-PATH-EXEC-PNL` | `CRITICAL` | Resolve after path truth, runtime truth, and MOS authority are accepted by operator review. |
 | `DUST_CLUSTER_77_CLOSES` | `BLOCKING / INFORMATION_GAP` | `EXECUTABLE` | 1 | `RFQ-EXEC-DUST` | `MEDIUM` | Define non-mutating dust evidence source plan. |
 | `INSUFFICIENT_09H10H_SAMPLE` | `BLOCKING` | `SESSION_EDGE` | 1 | `RFQ-SESSION-CA5703` | `HIGH` | Continue review until at least `20` matched/path-truth-backed target trades. |
@@ -56,12 +55,18 @@ Count note: categories overlap. A blocker can affect multiple categories, so cat
 | `TERMINAL_GATES_UNMET` | `GOVERNANCE` | `SESSION_EDGE`, `CONTRADICTIONS` | 2 | `RFQ-SESSION-CA5703`, `RFQ-CONTRA-CA5703` | `HIGH` | Do not resolve until minimum sample/date/control/split gates and operator review are complete. |
 | `NO_AUTO_RESOLUTION_NO_TRUTH_PROMOTION` | `GOVERNANCE` | `CONTRADICTIONS` | 1 | `RFQ-CONTRA-CA5703` | `HIGH` | Operator review required before any terminal contradiction decision. |
 
+## Resolved / Downgraded Blockers
+
+| blocker_id | prior_class | current_state | validation | lineage_effect | remaining_constraints |
+|---|---|---|---|---|---|
+| `PATH_JOIN_0_77` | `BLOCKING / INFORMATION_GAP` | `RESOLVED / DOWNGRADED_TO_LINEAGE_EVIDENCE` | `100% direct join rate` | Executable truth lineage improved; path evidence can now support downstream runtime-truth review. | No executable truth promotion; `RUNTIME_TRUTH_UNKNOWN`, `MOS_UNKNOWN`, and `EXECUTABLE_PNL_BLOCKED` remain active. |
+
 ## Cross-Review Impact
 
 | blocker_id | executable impact | path_truth impact | session_edge impact | contradiction impact |
 |---|---|---|---|---|
-| `PATH_JOIN_0_77` | Blocks executable source continuity. | Root path-truth blocker. | Prevents executable authority from supporting SESSION_EDGE. | Keeps related claims review-only. |
-| `RUNTIME_TRUTH_UNKNOWN` | Blocks MOS and executable PnL authority. | Blocks runtime truth upgrade. | Keeps SESSION_EDGE evidence advisory. | Prevents contradiction resolution by runtime truth. |
+| `PATH_JOIN_0_77` | Resolved as lineage improvement; no longer an active executable source-continuity blocker. | Direct path join validated at `100%` join rate. | Improves evidence lineage but does not promote SESSION_EDGE. | Claims remain review-only pending runtime truth and MOS. |
+| `RUNTIME_TRUTH_UNKNOWN` | Blocks MOS and executable PnL authority. | Active root blocker after PATH_JOIN resolution. | Keeps SESSION_EDGE evidence advisory. | Prevents contradiction resolution by runtime truth. |
 | `MOS_UNKNOWN` | Blocks executable sizing and PnL realism. | Blocks executable review input. | Blocks promotion beyond signal evidence. | Keeps executable-related contradiction claims unresolved. |
 | `EXECUTABLE_PNL_BLOCKED` | Locks executable truth. | Terminal executable blocker. | Blocks edge promotion from signal PnL. | Prevents truth promotion. |
 | `DUST_CLUSTER_77_CLOSES` | Keeps executable realism suspect. | Indirect source-design dependency. | Supports no-promotion posture. | Advisory blocker only. |
@@ -73,18 +78,17 @@ Count note: categories overlap. A blocker can affect multiple categories, so cat
 
 | rank | blocker_debt | why it is top debt | suggested next review action |
 |---:|---|---|---|
-| 1 | `PATH_JOIN_0_77` | It is the dependency root for runtime truth, MOS, and executable PnL authority. | Design/approve canonical source lineage criteria. |
-| 2 | `RUNTIME_TRUTH_UNKNOWN` | It affects the largest number of review rows and blocks MOS. | Define read-only runtime truth authority after path truth. |
-| 3 | `MOS_UNKNOWN` | It blocks executable sizing and executable PnL authority. | Define MOS evidence requirements after runtime truth. |
-| 4 | `EXECUTABLE_PNL_BLOCKED` | It is the terminal executable truth blocker. | Keep locked until upstream blockers clear under operator review. |
-| 5 | `SESSION_EDGE_SAMPLE_AND_CONTROL_GATES` | It prevents terminal invalidation or survival decision for `CM-20260525-CA5703`. | Continue docs-only collection toward `20` target trades, `20` controls, and `7` dates. |
+| 1 | `RUNTIME_TRUTH_UNKNOWN` | It is now the active dependency root for MOS and executable PnL authority. | Define read-only runtime truth authority using the improved direct path lineage. |
+| 2 | `MOS_UNKNOWN` | It blocks executable sizing and executable PnL authority. | Define MOS evidence requirements after runtime truth. |
+| 3 | `EXECUTABLE_PNL_BLOCKED` | It is the terminal executable truth blocker. | Keep locked until upstream blockers clear under operator review. |
+| 4 | `SESSION_EDGE_SAMPLE_AND_CONTROL_GATES` | It prevents terminal invalidation or survival decision for `CM-20260525-CA5703`. | Continue docs-only collection toward `20` target trades, `20` controls, and `7` dates. |
 
 ## Unlock Path
 
 ### Executable / Path Truth Chain
 
 ```text
-PATH_JOIN_0_77
+PATH_JOIN_0_77 RESOLVED (100% direct join rate)
 -> RUNTIME_TRUTH_UNKNOWN
 -> MOS_UNKNOWN
 -> EXECUTABLE_PNL_BLOCKED
@@ -95,8 +99,8 @@ Review-only unlock suggestions:
 
 | step | operator-reviewed unlock suggestion |
 |---|---|
-| `PATH_JOIN_0_77` | Define accepted canonical path-truth source criteria with `run_id`, `paper_trade_replay_key`, source lineage, and canonical join path. |
-| `RUNTIME_TRUTH_UNKNOWN` | After path truth criteria exist, define runtime truth authority for quote, fill, cancel, partial-fill, and runtime lineage. |
+| `PATH_JOIN_0_77` | Resolved by `100%` direct join validation; retain as lineage evidence, not an active blocker. |
+| `RUNTIME_TRUTH_UNKNOWN` | Define runtime truth authority for quote, fill, cancel, partial-fill, and runtime lineage. |
 | `MOS_UNKNOWN` | After runtime truth authority exists, define MOS authority for minimum executable size, thresholds, fill-size, partial-fill, and costs. |
 | `EXECUTABLE_PNL_BLOCKED` | After path/runtime/MOS authority exists, open an executable PnL authority review. No auto-unlock. |
 
@@ -155,4 +159,4 @@ Review-only unlock suggestion: keep `CM-20260525-CA5703` in `REVIEWING` until SE
 
 ## Safety
 
-Observatory note only. No implementation, runtime mutation, replay, bot run, live action, blocker clearing, executable approval, auto-unlock, contradiction resolution, truth promotion, threshold change, or trading authority.
+Observatory note only. Documents the supplied `PATH_JOIN_0_77` resolution status without implementation, runtime mutation, replay, bot run, live action, executable approval, auto-unlock, contradiction resolution, truth promotion, threshold change, or trading authority.

@@ -75,17 +75,19 @@ Sort order:
 | category | total_rows | active | reviewing | collecting | blocked | stale | checkpoint_ready |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `SESSION_EDGE` | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
-| `EXECUTABLE_TRUTH` | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
-| `PATH_TRUTH` | 4 | 0 | 0 | 0 | 4 | 0 | 0 |
+| `EXECUTABLE_TRUTH` | 5 | 1 | 0 | 0 | 4 | 0 | 0 |
+| `PATH_TRUTH` | 4 | 1 | 0 | 0 | 3 | 0 | 0 |
 | `CONTRADICTIONS` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
-| `TOTAL` | 11 | 2 | 2 | 1 | 9 | 0 | 0 |
+| `TOTAL` | 11 | 4 | 2 | 1 | 7 | 0 | 0 |
 
 ## Active Queue
 
 | queue_id | review_id | category | state | progress | next_gate | blockers | last_evidence | promotion_state |
 |---|---|---|---|---|---|---|---|---|
-| `RFQ-SESSION-CA5703` | `CM-20260525-CA5703` | `SESSION_EDGE` | `ACTIVE / REVIEWING / COLLECTING / PARTIALLY_INVALIDATED` | completed dates `3 / 7`; target `3 / 20`; controls `0 / 20`; asset/lifecycle/regime readiness `0.0%` | `4 / 7` completed dates or `10` fresh path-truth-backed `09h10h` trades | insufficient sample; controls not ready in tracker; `EXECUTABLE_PNL_BLOCKED`; `PATH_JOIN_0_77`; `MOS_UNKNOWN`; `RUNTIME_TRUTH_UNKNOWN`; current positive asymmetry failed | `CM-20260525-CA5703_PROGRESS_TRACKER.md`; `CM-20260525-CA5703_CONTROL_REVIEW.md`; `CM-20260525-CA5703_INVALIDATION_RULES.md` | `NO_PROMOTION / REVIEW_ONLY` |
+| `RFQ-SESSION-CA5703` | `CM-20260525-CA5703` | `SESSION_EDGE` | `ACTIVE / REVIEWING / COLLECTING / PARTIALLY_INVALIDATED` | completed dates `3 / 7`; target `3 / 20`; controls `0 / 20`; asset/lifecycle/regime readiness `0.0%`; path join lineage `100% direct` | `4 / 7` completed dates or `10` fresh path-truth-backed `09h10h` trades | insufficient sample; controls not ready in tracker; `EXECUTABLE_PNL_BLOCKED`; `MOS_UNKNOWN`; `RUNTIME_TRUTH_UNKNOWN`; current positive asymmetry failed | `CM-20260525-CA5703_PROGRESS_TRACKER.md`; `CM-20260525-CA5703_CONTROL_REVIEW.md`; `CM-20260525-CA5703_INVALIDATION_RULES.md` | `NO_PROMOTION / REVIEW_ONLY` |
 | `RFQ-CONTRA-CA5703` | `CM-20260525-CA5703` | `CONTRADICTIONS` | `ACTIVE / REVIEWING` | contradiction state `REVIEWING`; severity `MEDIUM`; operator review required | SESSION_EDGE terminal readiness or operator review checkpoint | no automatic resolution; no truth promotion; terminal gates unmet | `76_CONTRADICTION_MEMORY/REVIEWING/CM-20260525-CA5703.md`; SESSION_EDGE review stack | `NO_PROMOTION / NO_AUTO_RESOLUTION` |
+| `RFQ-EXEC-PATH-PROGRESS` | `PATH_JOIN_PROGRESS` | `EXECUTABLE_TRUTH` | `RESOLVED / LINEAGE_IMPROVED` | path join validation `100% direct join rate`; executable truth lineage improved | runtime truth source authority review | `RUNTIME_TRUTH_UNKNOWN`; downstream `MOS_UNKNOWN`; downstream `EXECUTABLE_PNL_BLOCKED` | `BLOCKER_OBSERVATORY.md`; `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md` | `LOCKED / NO_PROMOTION` |
+| `RFQ-PATH-JOIN` | `PATH_JOIN_0_77` | `PATH_TRUTH` | `RESOLVED / DOWNGRADED` | direct join rate `100%`; canonical path lineage no longer active blocker | preserve lineage evidence and continue runtime truth review | `NONE_FOR_PATH_JOIN`; active downstream blockers remain `RUNTIME_TRUTH_UNKNOWN`, `MOS_UNKNOWN`, `EXECUTABLE_PNL_BLOCKED` | `BLOCKER_OBSERVATORY.md`; `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md` | `NO_PATH_TRUTH_PROMOTION / LINEAGE_ONLY` |
 
 ## Blocked Queue
 
@@ -93,11 +95,9 @@ Sort order:
 |---|---|---|---|---|---|---|---|---|
 | `RFQ-EXEC-PNL` | `EXECUTABLE_PNL_DISCOVERY` | `EXECUTABLE_TRUTH` | `BLOCKED / SEEDING` | farming state `SEEDING`; ready count `0`; unlock candidates `0` | executable source authority review | `EXECUTABLE_PNL_BLOCKED`; depends on MOS/runtime/path truth authority | `PHASE_66_EVIDENCE_FARMING_HANDOFF.md`; `92_EXECUTABLE_EVIDENCE_FARMING/FARMING_PROGRESS_MODEL.md`; `93_EXECUTABLE_FARMING_REGISTRY/UNLOCK_RELATIONSHIP.md` | `LOCKED / NO_EXECUTABLE_TRUTH_PROMOTION` |
 | `RFQ-EXEC-MOS` | `MOS_DISCOVERY` | `EXECUTABLE_TRUTH` | `BLOCKED / SEEDING` | farming target seeded; no accepted evidence ready | MOS source criteria after runtime truth authority | `MOS_UNKNOWN`; depends on `RUNTIME_TRUTH_UNKNOWN` | `PHASE_66_EVIDENCE_FARMING_HANDOFF.md`; `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md` | `LOCKED / NO_PROMOTION` |
-| `RFQ-EXEC-RUNTIME` | `RUNTIME_TRUTH_DISCOVERY` | `EXECUTABLE_TRUTH` | `BLOCKED / SEEDING` | farming target seeded; runtime truth authority unavailable | runtime truth source authority after path truth | `RUNTIME_TRUTH_UNKNOWN`; depends on `PATH_JOIN_0_77` | `PHASE_66_EVIDENCE_FARMING_HANDOFF.md`; `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md` | `LOCKED / NO_RUNTIME_TRUTH_PROMOTION` |
+| `RFQ-EXEC-RUNTIME` | `RUNTIME_TRUTH_DISCOVERY` | `EXECUTABLE_TRUTH` | `BLOCKED / SEEDING` | farming target seeded; runtime truth authority unavailable; path join lineage improved | runtime truth source authority review | `RUNTIME_TRUTH_UNKNOWN`; upstream `PATH_JOIN_0_77` resolved at `100%` direct join rate | `PHASE_66_EVIDENCE_FARMING_HANDOFF.md`; `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md` | `LOCKED / NO_RUNTIME_TRUTH_PROMOTION` |
 | `RFQ-EXEC-DUST` | `DUST_REDUCTION` | `EXECUTABLE_TRUTH` | `BLOCKED / SEEDING` | farming target seeded; dust blocker unchanged | non-mutating dust evidence source plan | `DUST_CLUSTER_77_CLOSES` | `PHASE_66_EVIDENCE_FARMING_HANDOFF.md`; `93_EXECUTABLE_FARMING_REGISTRY/UNLOCK_RELATIONSHIP.md` | `LOCKED / NO_PROMOTION` |
-| `RFQ-EXEC-PATH-PROGRESS` | `PATH_JOIN_PROGRESS` | `EXECUTABLE_TRUTH` | `BLOCKED / SEEDING` | farming target seeded; path join blocker unchanged | canonical source lineage design | `PATH_JOIN_0_77` | `PHASE_66_EVIDENCE_FARMING_HANDOFF.md`; `93_EXECUTABLE_FARMING_REGISTRY/UNLOCK_RELATIONSHIP.md` | `LOCKED / NO_PROMOTION` |
-| `RFQ-PATH-JOIN` | `PATH_JOIN_0_77` | `PATH_TRUTH` | `BLOCKED` | dependency root; canonical path truth not reached | accepted canonical source lineage criteria | missing `run_id`, `paper_trade_replay_key`, stable source lineage, canonical join path | `docs/phase67_source_design/CANONICAL_PATH_TRUTH_CRITERIA.md`; `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md` | `BLOCKED / NO_PATH_TRUTH_PROMOTION` |
-| `RFQ-PATH-RUNTIME` | `RUNTIME_TRUTH_UNKNOWN` | `PATH_TRUTH` | `BLOCKED / UNKNOWN` | blocked behind path join | runtime truth source authority accepted after path truth | `PATH_JOIN_0_77`; runtime truth source authority unavailable | `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md`; `docs/phase67_source_design/EXECUTABLE_SOURCE_INVENTORY.md` | `BLOCKED / NO_RUNTIME_TRUTH_PROMOTION` |
+| `RFQ-PATH-RUNTIME` | `RUNTIME_TRUTH_UNKNOWN` | `PATH_TRUTH` | `BLOCKED / UNKNOWN` | path join resolved; runtime truth source authority still unavailable | runtime truth source authority review | `RUNTIME_TRUTH_UNKNOWN`; `PATH_JOIN_0_77` no longer active blocker | `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md`; `docs/phase67_source_design/EXECUTABLE_SOURCE_INVENTORY.md` | `BLOCKED / NO_RUNTIME_TRUTH_PROMOTION` |
 | `RFQ-PATH-MOS` | `MOS_UNKNOWN` | `PATH_TRUTH` | `BLOCKED / UNKNOWN` | blocked behind runtime truth | MOS source criteria after runtime truth | `RUNTIME_TRUTH_UNKNOWN`; MOS authority unavailable | `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md`; `docs/phase67_source_design/EXECUTABLE_SOURCE_INVENTORY.md` | `BLOCKED / NO_MOS_PROMOTION` |
 | `RFQ-PATH-EXEC-PNL` | `EXECUTABLE_PNL_BLOCKED` | `PATH_TRUTH` | `BLOCKED` | terminal executable blocker; executable truth locked | executable PnL authority after MOS | `MOS_UNKNOWN`; `RUNTIME_TRUTH_UNKNOWN`; executable PnL source authority unavailable | `docs/phase67_source_design/EXECUTABLE_BLOCKER_DEPENDENCY_GRAPH.md`; `docs/phase67_source_design/EXECUTABLE_SOURCE_INVENTORY.md` | `LOCKED / NO_EXECUTABLE_TRUTH_PROMOTION` |
 
@@ -118,7 +118,7 @@ Sort order:
 | blocker | category | affects | current_queue_state |
 |---|---|---|---|
 | `EXECUTABLE_PNL_BLOCKED` | `EXECUTABLE_TRUTH / PATH_TRUTH / SESSION_EDGE` | executable promotion, SESSION_EDGE authority | blocked |
-| `PATH_JOIN_0_77` | `PATH_TRUTH / EXECUTABLE_TRUTH` | canonical path truth and runtime truth dependency | blocked |
+| `PATH_JOIN_0_77` | `PATH_TRUTH / EXECUTABLE_TRUTH` | executable truth lineage continuity | resolved / lineage evidence |
 | `MOS_UNKNOWN` | `EXECUTABLE_TRUTH / PATH_TRUTH` | executable sizing and PnL authority | blocked |
 | `RUNTIME_TRUTH_UNKNOWN` | `EXECUTABLE_TRUTH / PATH_TRUTH` | runtime truth authority and MOS dependency | blocked |
 | `DUST_CLUSTER_77_CLOSES` | `EXECUTABLE_TRUTH` | executable realism / dust reduction | blocked |
