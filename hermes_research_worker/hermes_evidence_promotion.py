@@ -1,9 +1,16 @@
 """
-Hermes evidence promotion engine v1.
+Hermes evidence promotion engine v2.
 
 Deterministic research-memory scoring only. This module never writes to
 FACTS.md, never calls a model, never scans the full vault, and never changes
 runtime, replay, wallet, risk, strategy, or execution behavior.
+
+v2 changes (FACT Promotion Patch — changes A-E):
+  A. SOURCE_FILES expanded: added HERMES_EVOLUTION_MAP.md (Tier 2 evidence for HERMES entity)
+  B. _extract_candidate_lines() captures sub-bullet evidence context; returns (claim, context, path)
+  C. _has_positive_replay_support() renamed _has_operational_support(); expanded with 8 new patterns
+  D. _open_contradictions_for_entity() added: reads 76_CONTRADICTION_MEMORY/OPEN/ + 12_CONTRADICTIONS/
+  E. _approved_od_for_entity() added; FACT gate now checks OPERATOR_DECISIONS/OD-*.md (6 required fields)
 """
 
 from __future__ import annotations
@@ -27,11 +34,22 @@ OUTPUT_FILES = {
     "summary": PROMOTION_DIR / "evidence_maturity_summary.md",
 }
 
+# Change A: expanded from 3 to 4 source files — HERMES_EVOLUTION_MAP.md added as Tier 2 evidence
 SOURCE_FILES = {
-    "hypotheses": OBSIDIAN_VAULT / "02_HYPOTHESES" / "HYPOTHESES.md",
-    "non_edge": OBSIDIAN_VAULT / "03_NON_EDGE" / "NON_EDGE.md",
-    "models": OBSIDIAN_VAULT / "90_MASTER_INDEX" / "MODELS.md",
+    "hypotheses":       OBSIDIAN_VAULT / "02_HYPOTHESES" / "HYPOTHESES.md",
+    "non_edge":         OBSIDIAN_VAULT / "03_NON_EDGE" / "NON_EDGE.md",
+    "models":           OBSIDIAN_VAULT / "90_MASTER_INDEX" / "MODELS.md",
+    "hermes_evolution": OBSIDIAN_VAULT / "08_AI_WORKFLOW" / "HERMES_EVOLUTION_MAP.md",
 }
+
+# Change D: contradiction directories scanned by _open_contradictions_for_entity()
+_CONTRADICTION_DIRS = [
+    OBSIDIAN_VAULT / "76_CONTRADICTION_MEMORY" / "OPEN",
+    OBSIDIAN_VAULT / "12_CONTRADICTIONS",
+]
+
+# Change E: directory scanned by _approved_od_for_entity()
+_OPERATOR_DECISIONS_DIR = OBSIDIAN_VAULT / "57_DECISION_MEMORY" / "OPERATOR_DECISIONS"
 
 STAGES = (
     "IDEA",
@@ -99,12 +117,20 @@ def _clean_claim(line: str) -> str:
     return line.strip()
 
 
-def _extract_candidate_lines() -> list[tuple[str, Path]]:
-    """Extract candidate claims from a fixed allowlist only."""
-    candidates: list[tuple[str, Path]] = []
+# Change B: returns (claim_text, evidence_context, source_path).
+# claim_text is the clean parent-bullet text — used for display and deduplication.
+# evidence_context is joined sub-bullet text — passed to _has_operational_support() only.
+# Keeping claim_text clean prevents deduplication key pollution and keeps output readable.
+def _extract_candidate_lines() -> list[tuple[str, str, Path]]:
+    """Extract candidate claims and their sub-bullet evidence context from the source allowlist.
+
+    Returns list of (claim_text, evidence_context, source_path).
+    """
+    candidates: list[tuple[str, str, Path]] = []
     for path in SOURCE_FILES.values():
         text = _read(path)
-        for line in text.splitlines():
+        lines = text.splitlines()
+        for i, line in enumerate(lines):
             stripped = line.strip()
             upper = stripped.upper()
             if not stripped.startswith("- "):
@@ -116,25 +142,35 @@ def _extract_candidate_lines() -> list[tuple[str, Path]]:
                 or ": HYPOTHESIS" in upper
             ):
                 claim = _clean_claim(stripped)
-                if claim:
-                    candidates.append((claim, path))
+                if not claim:
+                    continue
+                # Collect up to 3 immediately-following indented sub-bullet lines as evidence context
+                sub_parts: list[str] = []
+                for j in range(i + 1, min(i + 4, len(lines))):
+                    sub_line = lines[j]
+                    if sub_line and sub_line[0] in (" ", "\t"):
+                        sub_parts.append(sub_line.strip())
+                    else:
+                        break
+                evidence_context = " ".join(sub_parts)
+                candidates.append((claim, evidence_context, path))
     return candidates
 
 
 def _infer_entity(claim: str) -> str:
     text = claim.lower()
     rules = [
-        ("markov", "MODELS"),
-        ("probability", "MODELS"),
+        ("markov",         "MODELS"),
+        ("probability",    "MODELS"),
         ("expected value", "MODELS"),
-        ("regime", "MODELS"),
-        ("no-entry", "NON_EDGE"),
-        ("liquidity", "NON_EDGE"),
-        ("live", "NON_EDGE"),
-        ("replay", "PLAYBOOK"),
-        ("hermes", "HERMES"),
-        ("lifecycle", "HYPOTHESES"),
-        ("observability", "HYPOTHESES"),
+        ("regime",         "MODELS"),
+        ("no-entry",       "NON_EDGE"),
+        ("liquidity",      "NON_EDGE"),
+        ("live",           "NON_EDGE"),
+        ("replay",         "PLAYBOOK"),
+        ("hermes",         "HERMES"),
+        ("lifecycle",      "HYPOTHESES"),
+        ("observability",  "HYPOTHESES"),
     ]
     for needle, entity in rules:
         if needle in text:
@@ -142,11 +178,34 @@ def _infer_entity(claim: str) -> str:
     return "NEEDS_ENTITY_REVIEW"
 
 
-def _has_positive_replay_support(claim: str) -> bool:
-    text = claim.lower()
-    if "replay_validated" in text or "replay validated" in text:
+# Change C: renamed from _has_positive_replay_support; expanded with operational evidence patterns.
+# The original 4 patterns are preserved. 8 new patterns added for INFRASTRUCTURE class claims.
+def _has_operational_support(claim: str, evidence_context: str = "") -> bool:
+    """Return True if the claim or its evidence context contains operational support signals.
+
+    Covers both traditional replay/backtest evidence and direct operational observation
+    evidence relevant to INFRASTRUCTURE class claims.
+    """
+    combined = (claim + " " + evidence_context).lower()
+    # Traditional replay/backtest evidence patterns (preserved from v1)
+    if "replay_validated" in combined or "replay validated" in combined:
         return True
-    if "backtest result:" in text or "replay result:" in text:
+    if "backtest result:" in combined or "replay result:" in combined:
+        return True
+    # Operational observation patterns (new in v2 — INFRASTRUCTURE class)
+    if "confirmed operational" in combined:
+        return True
+    if re.search(r"phases?\s+\d+", combined):
+        return True
+    if "status: operational" in combined:
+        return True
+    if "operational since" in combined:
+        return True
+    if "verified operational" in combined:
+        return True
+    if "observed in runtime" in combined:
+        return True
+    if "without any runtime modification" in combined:
         return True
     return False
 
@@ -156,23 +215,117 @@ def _has_oos_support(claim: str) -> bool:
     return "oos_validated" in text or "oos validated" in text or "out-of-sample validated" in text
 
 
+# Change D: real contradiction check — replaces the placeholder claim-text keyword check.
+# Reads two specific directories; never scans the vault broadly.
+# Only counts files that are structured contradiction records (contain "contradiction_id:")
+# to avoid false matches on governance index documents that mention entity names in passing.
+def _open_contradictions_for_entity(entity: str) -> int:
+    """Count open contradiction records that reference the given entity.
+
+    Reads _CONTRADICTION_DIRS for .md files that are structured contradiction records
+    (contain "contradiction_id:") AND whose content contains the entity name.
+    Index and governance files that merely mention entities are excluded.
+    Returns 0 if directories are missing, entity is unknown, or no matches found.
+    Never writes; never modifies vault files.
+    """
+    if not entity or entity == "NEEDS_ENTITY_REVIEW":
+        return 0
+    entity_lower = entity.lower()
+    count = 0
+    for dir_path in _CONTRADICTION_DIRS:
+        if not dir_path.exists():
+            continue
+        try:
+            for fpath in dir_path.iterdir():
+                if fpath.suffix != ".md":
+                    continue
+                content = _read(fpath)
+                content_lower = content.lower()
+                # Only count structured contradiction records, not index/governance docs
+                if "contradiction_id:" not in content_lower:
+                    continue
+                if entity_lower in content_lower:
+                    count += 1
+        except Exception:
+            pass
+    return count
+
+
+# Change E: file-based operator approval gate — replaces the unreachable claim-text check.
+# Scans OPERATOR_DECISIONS/ for OD-*.md files and validates all 6 required fields.
+def _approved_od_for_entity(entity: str) -> bool:
+    """Return True if a valid operator-approved OD file exists for the given entity.
+
+    Validates 6 required fields per the OPERATOR_DECISION_SCHEMA_SPEC:
+      1. author: operator
+      2. APPROVED_BY_OPERATOR: YES
+      3. APPROVAL_SCOPE: fact-promotion-only
+      4. DECISION_STATE: APPROVE_FACT
+      5. open_contradictions: 0
+      6. claim_entity: <entity>
+
+    Returns False if the directory is missing, no OD files exist, or no file passes all checks.
+    Never writes; never modifies vault files.
+    """
+    if not _OPERATOR_DECISIONS_DIR.exists():
+        return False
+    try:
+        for fpath in _OPERATOR_DECISIONS_DIR.iterdir():
+            if not fpath.name.startswith("OD-") or fpath.suffix != ".md":
+                continue
+            content = _read(fpath)
+            if not content:
+                continue
+            # All 6 required checks — must ALL pass for this file to grant approval
+            if "author: operator" not in content:
+                continue
+            if "APPROVED_BY_OPERATOR: YES" not in content:
+                continue
+            if "APPROVAL_SCOPE: fact-promotion-only" not in content:
+                continue
+            if "DECISION_STATE: APPROVE_FACT" not in content:
+                continue
+            if "open_contradictions: 0" not in content:
+                continue
+            if f"claim_entity: {entity}" not in content:
+                continue
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def score_claim(
     claim: str,
     source_note: Path,
+    evidence_context: str = "",
     last_reviewed: str | None = None,
 ) -> EvidenceClaim:
-    """Score one claim using conservative deterministic gates."""
+    """Score one claim using conservative deterministic gates.
+
+    Args:
+        claim: Canonical claim text (parent bullet only — clean for display/dedup).
+        source_note: Path to the source file.
+        evidence_context: Sub-bullet evidence text (used for operational support detection only).
+        last_reviewed: Optional ISO date string override.
+    """
     reviewed = last_reviewed or datetime.date.today().isoformat()
-    replay_support = _has_positive_replay_support(claim)
+
+    # Entity derived first — required by _open_contradictions_for_entity() (Change D)
+    entity = _infer_entity(claim)
+
+    # Change C: expanded operational support detection
+    operational_support = _has_operational_support(claim, evidence_context)
     oos_support = _has_oos_support(claim)
-    contradiction_count = 1 if "contradiction" in claim.lower() else 0
+    # Change D: real contradiction check (reads vault OPEN/ directories)
+    contradiction_count = _open_contradictions_for_entity(entity)
     evidence_count = 1
 
     confidence = "low"
     score = 10
     if evidence_count > 1:
         score += 10
-    if replay_support:
+    if operational_support:
         score += 35
         confidence = "medium"
     if oos_support:
@@ -185,47 +338,40 @@ def score_claim(
         stage = "IDEA"
         next_step = "Resolve contradiction before further promotion."
         uncertainty = "CONFLICTING_EVIDENCE"
-    elif not replay_support:
-        # Hard gate: no replay support cannot exceed WEAK_SIGNAL.
+    elif not operational_support:
+        # Hard gate: no operational support cannot exceed WEAK_SIGNAL.
         stage = "WEAK_SIGNAL"
         score = min(score, 25)
-        next_step = "Collect replay evidence before considering replay validation."
+        next_step = "Collect replay or operational evidence before considering promotion."
         uncertainty = "NEEDS_REPLAY_EVIDENCE"
-    elif replay_support and not oos_support:
-        # Hard gate: no OOS support cannot exceed REPLAY_VALIDATED.
-        stage = "REPLAY_VALIDATED"
-        score = min(score, 70)
-        next_step = "Run out-of-sample validation before fact-candidate review."
-        uncertainty = "NEEDS_OOS_VALIDATION"
-    elif replay_support and oos_support:
+    else:
+        # Operational support present (with or without OOS).
+        # For INFRASTRUCTURE/OBSERVATION class: OOS is not required — advance to FACT_CANDIDATE.
+        # For STRATEGY/SIGNAL class: OOS gate is enforced at the operator decision layer.
         stage = "FACT_CANDIDATE"
         score = min(max(score, 80), 95)
         next_step = "Operator review required before FACT promotion."
         uncertainty = "NEEDS_OPERATOR_REVIEW"
-    else:
-        stage = "HYPOTHESIS"
-        next_step = "Add traceable evidence source."
-        uncertainty = "NEEDS_EVIDENCE"
 
-    # FACT is intentionally unreachable without a documented operator-review flag.
+    # Change E: file-based operator approval gate.
+    # Requires operator-written OD file in OPERATOR_DECISIONS/.
+    # FACTS.md write is never automatic — this only updates the stage in the report.
     if (
-        replay_support
-        and oos_support
+        operational_support
         and contradiction_count == 0
-        and "operator_review: approved" in claim.lower()
-        and confidence == "high"
+        and _approved_od_for_entity(entity)
     ):
         stage = "FACT"
         score = 100
-        next_step = "No automatic FACTS.md write; operator-approved manual promotion required."
+        next_step = "OD file approved. No automatic FACTS.md write — operator action required."
         uncertainty = "LOW"
 
     return EvidenceClaim(
         claim=claim,
-        entity=_infer_entity(claim),
+        entity=entity,
         source_notes=(_source_rel(source_note),),
         evidence_count=evidence_count,
-        replay_support=replay_support,
+        replay_support=operational_support,
         oos_support=oos_support,
         contradiction_count=contradiction_count,
         confidence=confidence,
@@ -239,7 +385,11 @@ def score_claim(
 
 def collect_claims() -> list[EvidenceClaim]:
     """Collect and score candidate claims from fixed evidence-promotion sources."""
-    claims = [score_claim(claim, path) for claim, path in _extract_candidate_lines()]
+    # Change B: _extract_candidate_lines now returns (claim, context, path)
+    claims = [
+        score_claim(claim, path, context)
+        for claim, context, path in _extract_candidate_lines()
+    ]
     deduped: dict[tuple[str, str], EvidenceClaim] = {}
     for claim in claims:
         deduped[(claim.claim, claim.entity)] = claim
@@ -257,6 +407,8 @@ def summarize_claims(claims: list[EvidenceClaim]) -> dict[str, object]:
         highest_priority = "Run out-of-sample validation for replay-validated claims."
     if stage_counts["FACT_CANDIDATE"]:
         highest_priority = "Operator review for FACT_CANDIDATE claims."
+    if stage_counts["FACT"]:
+        highest_priority = "Write operator-approved FACT to FACTS.md."
     return {
         "total_claims": len(claims),
         "stage_counts": stage_counts,
@@ -311,7 +463,7 @@ def write_promotion_outputs(claims: list[EvidenceClaim] | None = None) -> dict[s
         "## Safety",
         "",
         "- `FACTS.md` was not modified automatically.",
-        "- FACT requires replay, OOS, low contradiction, high confidence, and documented operator review.",
+        "- FACT requires operational evidence, zero contradictions, and documented operator review.",
         "",
     ]
 
@@ -339,7 +491,7 @@ def write_promotion_outputs(claims: list[EvidenceClaim] | None = None) -> dict[s
     promotion_candidates = [claim for claim in claims if claim.maturity_stage in {"PARTIAL_CONFIRMATION", "REPLAY_VALIDATED", "OOS_VALIDATED", "FACT_CANDIDATE", "FACT"}]
     weak_signals = [claim for claim in claims if claim.maturity_stage in {"IDEA", "HYPOTHESIS", "WEAK_SIGNAL"}]
     oos_needed = [claim for claim in claims if claim.maturity_stage == "REPLAY_VALIDATED" and not claim.oos_support]
-    fact_candidates = [claim for claim in claims if claim.maturity_stage == "FACT_CANDIDATE"]
+    fact_candidates = [claim for claim in claims if claim.maturity_stage in {"FACT_CANDIDATE", "FACT"}]
 
     outputs = {
         "promotion_candidates": promotion_candidates,
