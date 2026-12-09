@@ -1,53 +1,43 @@
-# Quant-Lifecycle-Intelligence-Engine
+# Quant Lifecycle Intelligence Engine
 
-**Status:** Research workspace and governance scaffold. Planned Hermes and Obsidian components are not presented as a deployed system. Trading runtime, execution and wallet handling are outside the README’s operating scope.
+> **📍 Research governance · Read-only discovery**
 
+A research workspace for organizing evidence, hypotheses, and agent handoffs around a separate market-research runtime. The discovery report is the first useful artifact.
 
-## Project Purpose
+[Workflow](#workflow) · [What to know](#what-to-know) · [Start here](#start-here) · [Document index](#document-index)
 
-Quant-Lifecycle-Intelligence-Engine is a research-first monorepo for organizing quantitative market research, AI agent operating discipline, lifecycle intelligence, and evidence promotion around the existing Polymarket adaptive quant engine.
+---
 
-The repository is intended to separate research memory, Hermes analysis work, and Obsidian knowledge management from trading runtime behavior.
+## Workflow
 
-## Folder Structure
+Documented flow; scope and evidence limits are listed below.
 
-- `Polymarket-Adaptive-Quant-Engine-v.1/` - existing source project and trading runtime boundary.
-- `PROJECT_DISCOVERY_REPORT.md` - read-only discovery report describing the existing project.
-- `shared_ai_bootstrap/` - planned startup discipline and context budget rules for AI agents.
-- `obsidian_quant_research_os/` - planned Obsidian research vault.
-- `QUANT_RESEARCH_OS/` - planned governance and control layer.
-- `hermes_research_worker/` - planned research-only Hermes scaffold.
+```mermaid
+flowchart TD
+    A["Approved source evidence"]
+    B["Read-only discovery"]
+    C["Label facts and hypotheses"]
+    D["Review and promote findings"]
+    E["Operator-facing research notes"]
+    A --> B --> C --> D --> E
+```
 
-## Research-First Doctrine
+**In order:** Approved source evidence → Read-only discovery → Label facts and hypotheses → Review and promote findings → Operator-facing research notes.
 
-Research artifacts must be evidence-led. Hypotheses, facts, contradictions, and operational lessons should be promoted only when backed by observed reports, replay output, logs, or reviewed documentation.
+## What to know
 
-No research artifact should silently alter trading behavior.
+- **What exists:** A Phase 0 report documenting a read-only discovery of the source project.
+- **What is designed:** Research memory in Obsidian and a Hermes research-only role are documented intentions. The planned start files are not verified here.
+- **Evidence discipline:** A hypothesis must retain its source, counterevidence, and validation state before it is treated as a fact.
+- **Isolation:** Do not turn research notes into strategy changes or feedback into the protected runtime, wallet, or execution layer.
 
-## Runtime Boundary
+## Start here
 
-The existing trading runtime, strategy, replay logic, wallet handling, risk controls, and execution paths are protected boundaries. This monorepo bootstrap does not modify those systems.
+Read the discovery report first. For any later authorized task, find the authoritative evidence for that task rather than opening every research or runtime file. This README does not present the planned knowledge system as deployed.
 
-Runtime files are treated as source-of-truth inputs for research review, not as targets for automated research-side edits.
+## Document index
 
-## Hermes
-
-Hermes is planned as a research-only worker. Its role is to read approved evidence sources, maintain compact research state, link knowledge, and prepare operator-facing summaries.
-
-Hermes must not execute trades, change strategy, handle wallets, manage secrets, or create feedback loops into live runtime behavior.
-
-## Obsidian Research OS
-
-The Obsidian Research OS is planned as a structured vault for facts, hypotheses, non-edge findings, replay notes, lifecycle evidence, market memory, AI workflow rules, operator notes, reports, evidence promotion, contradictions, and skills.
-
-Facts must remain empty or marked `NEEDS_EVIDENCE` unless supported by discovery, replay, logs, reports, or reviewed documentation.
-
-## AI Startup Discipline
-
-AI agents should start from a compact, bounded context set and avoid broad scans. The planned startup rule is:
-
-1. `START_HERE_FOR_ALL_AGENTS.md`
-2. `QUANT_OS_COMPACT_STATE.md`
-3. `MASTER_QUANT_OS_INDEX.md`
-
-Startup context is capped at 3 files, normal tasks at 7 files, and deep research at 15 files unless the operator explicitly approves a broader review.
+| Open | File |
+| --- | --- |
+| Read-only project discovery | [`PROJECT_DISCOVERY_REPORT.md`](PROJECT_DISCOVERY_REPORT.md) |
+| Previous README (immutable reference) | [View at `9a9dd19`](https://github.com/PoohxzycChonlasit/Quant-Lifecycle-Intelligence-Engine/blob/9a9dd19e6280bd2772045f8936344379f5f1bb59/README.md) |
