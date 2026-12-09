@@ -1,5 +1,8 @@
 # Quant-Lifecycle-Intelligence-Engine
 
+**Status:** Research workspace and governance scaffold. Planned Hermes and Obsidian components are not presented as a deployed system. Trading runtime, execution and wallet handling are outside the README’s operating scope.
+
+
 ## Project Purpose
 
 Quant-Lifecycle-Intelligence-Engine is a research-first monorepo for organizing quantitative market research, AI agent operating discipline, lifecycle intelligence, and evidence promotion around the existing Polymarket adaptive quant engine.
